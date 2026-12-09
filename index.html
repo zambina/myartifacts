@@ -91,6 +91,36 @@
   #msg code { background: var(--ink); color: var(--paper); padding: 1px 5px; }
 
   /* ---------- visore ---------- */
+  /* ---------- elimina (v2.0) ---------- */
+  body:not(.admin) .del, body:not(.admin) #key, body:not(.admin) #vdel { display: none; }
+  .btn.danger:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .tile .del {
+    position: absolute; top: 6px; right: 6px; z-index: 2; width: 26px; height: 26px; padding: 0;
+    font: inherit; font-size: 13px; line-height: 1; border: 1px solid var(--line);
+    background: var(--paper); color: var(--ink); cursor: pointer; opacity: 0; transition: opacity .12s;
+  }
+  .tile:hover .del, .tile .del:focus-visible { opacity: 1; }
+  .tile .del:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (hover: none) { .tile .del { opacity: 1; } }
+  dialog {
+    background: var(--paper); color: var(--ink); border: 2px solid var(--line); border-radius: 0;
+    padding: 20px; width: calc(100vw - 32px); max-width: 54ch; font: inherit; font-size: 12px; line-height: 1.55;
+  }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  dialog h2 { font-family: Georgia, "Times New Roman", serif; font-size: 22px; margin: 0 0 10px; line-height: 1.1; }
+  dialog p { margin: 8px 0; }
+  dialog ul { max-height: 28vh; overflow: auto; padding-left: 18px; margin: 8px 0; color: var(--mute); }
+  dialog code { background: var(--ink); color: var(--paper); padding: 1px 5px; }
+  dialog input { width: 100%; font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); padding: 8px; border-radius: 0; }
+  dialog .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  #toast {
+    position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 20px); z-index: 30; opacity: 0; pointer-events: none;
+    display: flex; align-items: center; gap: 12px; background: var(--ink); color: var(--paper);
+    padding: 10px 12px; max-width: calc(100vw - 24px); transition: .18s;
+  }
+  #toast.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  #toast .btn { color: var(--paper); border-color: var(--paper); }
+  #toast .btn:hover { background: var(--paper); color: var(--ink); }
   #viewer { position: fixed; inset: 0; background: var(--paper); display: none; flex-direction: column; z-index: 10; }
   #viewer.on { display: flex; }
   #viewer .top {
@@ -110,11 +140,12 @@
 <body>
 
 <header>
-  <div class="dateline"><span id="who">—</span><span id="today"></span></div>
+  <div class="dateline"><span id="who">—</span><span>Archivio · v2.0</span><span id="today"></span></div>
   <h1 id="title">Archivio</h1>
   <div class="bar">
     <span class="count" id="count">…</span>
     <input type="search" id="q" placeholder="cerca…" aria-label="Cerca">
+    <button class="btn" id="key" title="Salva la chiave GitHub che permette di cancellare da qui">Chiave</button>
     <button class="btn" id="reload" title="Rileggi il repository">Aggiorna</button>
     <a class="btn primary" id="upload" target="_blank" rel="noopener">+ Carica</a>
   </div>
@@ -125,11 +156,15 @@
   <div id="grid"></div>
 </main>
 
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+
 <div id="viewer" role="dialog" aria-modal="true">
   <div class="top">
     <span class="name" id="vname"></span>
     <select id="vsel" aria-label="Versione"></select>
     <a class="btn" id="vnew" target="_blank" rel="noopener">Nuova scheda ↗</a>
+    <button class="btn danger" id="vdel" title="Elimina questo pezzo dall’archivio (tasto Canc)">Elimina</button>
     <button class="btn" id="vclose">Chiudi ✕</button>
   </div>
   <iframe id="vframe" title="Artefatto"></iframe>
@@ -166,10 +201,17 @@ document.title = CONFIG.title;
 $('today').textContent = new Date().toLocaleDateString('it-CH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 /* ---------- GitHub ---------- */
-async function gh(path) {
-  const r = await fetch(`https://api.github.com/repos/${owner}/${repo}${path}`, { headers: { Accept: 'application/vnd.github+json' } });
+async function gh(path, method = 'GET', body) {
+  const go = tok => fetch(`https://api.github.com/repos/${owner}/${repo}${path}`, {
+    method,
+    headers: Object.assign({ Accept: 'application/vnd.github+json' }, tok ? { Authorization: 'Bearer ' + tok } : {}, body ? { 'Content-Type': 'application/json' } : {}),
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const tok = getToken();
+  let r = await go(tok);
+  if (r.status === 401 && tok && method === 'GET') r = await go(''); // chiave scaduta: la lettura resta pubblica
   if (!r.ok) { const e = new Error('GitHub ' + r.status); e.status = r.status; throw e; }
-  return r.json();
+  return r.status === 204 ? null : r.json();
 }
 
 async function fetchTree(force) {
@@ -273,7 +315,7 @@ function render() {
       el('span', 't', pretty(p.name)),
       el('span', 'v', p.versions.length > 1 ? p.versions.length + ' vers.' : '')
     );
-    a.append(pv, cap);
+    a.append(pv, cap, delBtn(p));
     grid.append(a);
     io.observe(a);
   });
@@ -313,6 +355,132 @@ $('vclose').onclick = closeViewer;
 addEventListener('keydown', e => { if (e.key === 'Escape' && $('viewer').classList.contains('on')) closeViewer(); });
 addEventListener('hashchange', route);
 
+/* ---------- eliminare (v2.0) ----------
+   Con la chiave: un solo commit via API GitHub, annullabile (Annulla / ⌘Z).
+   Senza chiave: ti apro la pagina GitHub giusta e confermi lì.
+   I controlli compaiono solo in modalità admin: apri una volta ?admin
+   (o salva la chiave) e il browser se lo ricorda; i visitatori non li vedono. */
+const TOK = 'archivio:token', ADM = 'archivio:admin';
+function getToken() { try { return localStorage.getItem(TOK) || ''; } catch (e) { return ''; } }
+function setToken(v) { try { v ? localStorage.setItem(TOK, v) : localStorage.removeItem(TOK); } catch (e) {} }
+const ADMIN = (() => {
+  const q = /[?&]admin\b/.test(location.search);
+  try { if (q) localStorage.setItem(ADM, '1'); return q || !!localStorage.getItem(ADM) || !!getToken(); } catch (e) { return q; }
+})();
+document.body.classList.toggle('admin', ADMIN);
+
+let allPaths = [], lastDel = null, toastT;
+const stripExt = s => s.replace(/\.[^.]+$/, '');
+const filesOf = p => allPaths.filter(x => x.includes('/') ? x.split('/')[0] === p.name : stripExt(x) === p.name);
+const saveCache = () => { try { sessionStorage.setItem(`archivio:${owner}/${repo}`, JSON.stringify({ t: Date.now(), branch, paths: allPaths })); } catch (e) {} };
+
+function ask(title, nodes, buttons) {
+  return new Promise(res => {
+    const d = $('dlg');
+    d.replaceChildren(el('h2', '', title), ...nodes);
+    const row = el('div', 'row');
+    buttons.forEach(([label, val, cls]) => { const b = el('button', 'btn ' + (cls || ''), label); b.onclick = () => d.close(val); row.append(b); });
+    d.append(row);
+    d.returnValue = '';
+    d.onclose = () => res(d.returnValue);
+    d.showModal();
+  });
+}
+
+function toast(msg, undoable) {
+  const t = $('toast');
+  t.replaceChildren(el('span', '', msg));
+  if (undoable) { const b = el('button', 'btn', 'Annulla ⌘Z'); b.onclick = undoDelete; t.append(b); }
+  t.classList.add('on');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.remove('on'), undoable ? 20000 : 6000);
+}
+
+const failMsg = e => e.status === 401 || e.status === 403 || e.status === 404
+  ? 'GitHub non mi lascia scrivere: la chiave è scaduta o non ha il permesso «Contents: Read and write» su questo repository.'
+  : 'Qualcosa è andato storto: ' + (e.message || e);
+
+async function keyDialog() {
+  const inp = el('input'); inp.type = 'password'; inp.autocomplete = 'off';
+  inp.placeholder = getToken() ? '•••• chiave già salvata (incolla per sostituirla)' : 'github_pat_…';
+  const info = el('p');
+  info.innerHTML = 'Per cancellare da qui GitHub vuole una chiave. Creane una <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">«fine-grained»</a> ' +
+    'valida solo per <code>' + owner + '/' + repo + '</code>, con permesso <code>Contents: Read and write</code>. ' +
+    'Resta nel tuo browser e viaggia solo verso api.github.com.';
+  const r = await ask('Chiave per cancellare', [info, inp], [['Chiudi', '', ''], ...(getToken() ? [['Rimuovi', 'rm', '']] : []), ['Salva', 'ok', 'primary']]);
+  if (r === 'ok' && inp.value.trim()) { setToken(inp.value.trim()); toast('Chiave salvata. Ora «Elimina» fa tutto da qui.'); }
+  if (r === 'rm') { setToken(''); try { localStorage.removeItem(ADM); } catch (e) {} toast('Chiave rimossa da questo browser.'); }
+}
+
+async function askDelete(p) {
+  const files = filesOf(p);
+  if (!files.length) return;
+  const tok = getToken();
+  const ul = el('ul');
+  files.slice(0, 12).forEach(f => ul.append(el('li', '', f)));
+  if (files.length > 12) ul.append(el('li', '', `… e altri ${files.length - 12}`));
+  const note = el('p', '', tok
+    ? 'Un solo commit su GitHub. Se ti penti, premi Annulla (o ⌘Z) subito dopo.'
+    : 'Non ho ancora la chiave: ti porto sulla pagina GitHub dove confermare a mano. Oppure salva la chiave (pulsante «Chiave») e faccio tutto da qui.');
+  const r = await ask(`Eliminare «${pretty(p.name)}»?`, [el('p', '', `File che spariscono dal repository (${files.length}):`), ul, note],
+    [['Lascia stare', '', ''], ['Elimina', 'go', 'danger primary']]);
+  if (r !== 'go') return;
+  if (!tok) {
+    const folder = files.some(f => f.includes('/'));
+    const main = files.find(f => /\.html?$/i.test(f)) || files[0];
+    window.open(`https://github.com/${owner}/${repo}/${folder ? 'tree' : 'delete'}/${enc(branch)}/${folder ? enc(p.name) : enc(main)}`, '_blank', 'noopener');
+    return;
+  }
+  try {
+    toast('Cancello…');
+    const prev = (await gh(`/git/ref/heads/${enc(branch)}`)).object.sha;
+    const base = (await gh(`/git/commits/${prev}`)).tree.sha;
+    const tree = await gh('/git/trees', 'POST', { base_tree: base, tree: files.map(path => ({ path, mode: '100644', type: 'blob', sha: null })) });
+    const nc = await gh('/git/commits', 'POST', { message: `Elimina ${p.name}`, tree: tree.sha, parents: [prev] });
+    await gh(`/git/refs/heads/${enc(branch)}`, 'PATCH', { sha: nc.sha });
+    lastDel = { prev, next: nc.sha, name: p.name };
+    allPaths = allPaths.filter(x => !files.includes(x));
+    saveCache();
+    projects = build(allPaths);
+    if ($('viewer').classList.contains('on')) closeViewer();
+    render();
+    toast(`«${pretty(p.name)}» eliminato. Il sito si aggiorna in circa un minuto.`, true);
+  } catch (e) { toast(failMsg(e)); }
+}
+
+async function undoDelete() {
+  if (!lastDel) return;
+  try {
+    const head = (await gh(`/git/ref/heads/${enc(branch)}`)).object.sha;
+    if (head !== lastDel.next) { toast('Nel frattempo il repository è cambiato: non annullo alla cieca.'); return; }
+    await gh(`/git/refs/heads/${enc(branch)}`, 'PATCH', { sha: lastDel.prev, force: true });
+    const n = lastDel.name; lastDel = null;
+    await load(true);
+    toast(`«${pretty(n)}» è tornato.`);
+  } catch (e) { toast(failMsg(e)); }
+}
+
+function delBtn(p) {
+  const b = el('button', 'del', '✕');
+  b.title = 'Elimina questo pezzo dall’archivio';
+  b.setAttribute('aria-label', 'Elimina ' + p.name);
+  b.onclick = e => { e.preventDefault(); e.stopPropagation(); askDelete(p); };
+  return b;
+}
+
+$('key').onclick = keyDialog;
+$('vdel').onclick = () => {
+  const p = projects.find(x => x.name === decodeURIComponent(location.hash.slice(1).split('/')[0] || ''));
+  if (p) askDelete(p);
+};
+addEventListener('keydown', e => {
+  if ($('dlg').open || !document.body.classList.contains('admin')) return;
+  const tag = document.activeElement && document.activeElement.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT') return;
+  if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && lastDel) { e.preventDefault(); undoDelete(); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && $('viewer').classList.contains('on')) { e.preventDefault(); $('vdel').click(); }
+});
+
 /* ---------- avvio ---------- */
 function say(title, html) { const m = $('msg'); m.replaceChildren(el('b', '', title)); const d = el('div'); d.innerHTML = html; m.append(d); }
 
@@ -330,7 +498,8 @@ async function load(force) {
     const data = await fetchTree(force);
     branch = data.branch;
     $('upload').href = `https://github.com/${owner}/${repo}/upload/${encodeURIComponent(branch)}`;
-    projects = build(data.paths);
+    allPaths = data.paths;
+    projects = build(allPaths);
     $('msg').replaceChildren();
     if (!projects.length) {
       say('Ancora niente in pagina.',
