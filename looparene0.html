@@ -1,0 +1,2763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LOOPARENE — Interactive Visual Loopbox</title>
+<style>
+  :root {
+    --bg: #090b10;
+    --panel: #11151e;
+    --panel-2: #171c28;
+    --panel-3: #1e2536;
+    --border: #273045;
+    --border-bright: #3a4766;
+    --text: #e8edf7;
+    --muted: #8492b0;
+    --dim: #54617d;
+    --rec: #ff2a4b;
+    --rec-glow: rgba(255, 42, 75, 0.35);
+    --cyan: #00e5ff;
+    --cyan-glow: rgba(0, 229, 255, 0.25);
+    --amber: #ffb000;
+    --amber-glow: rgba(255, 176, 0, 0.28);
+    --violet: #a855f7;
+    --green: #00e676;
+    --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; user-select: none; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    overflow: hidden;
+  }
+
+  .app {
+    display: grid;
+    grid-template-rows: 48px 1fr 28px;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* TOP HEADER */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    gap: 10px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    font-size: 14px;
+    color: #fff;
+  }
+  .brand-led {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--cyan);
+    box-shadow: 0 0 10px var(--cyan);
+    transition: background 0.15s, box-shadow 0.15s;
+  }
+  .brand-led.recording {
+    background: var(--rec);
+    box-shadow: 0 0 14px var(--rec);
+    animation: pulse 0.7s infinite alternate;
+  }
+  .brand-led.resampling {
+    background: var(--amber);
+    box-shadow: 0 0 14px var(--amber);
+    animation: pulse 0.6s infinite alternate;
+  }
+
+  @keyframes pulse {
+    from { opacity: 1; transform: scale(1); }
+    to { opacity: 0.45; transform: scale(0.85); }
+  }
+
+  .top-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  select, button {
+    font-family: var(--font);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 9px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s, transform 0.08s;
+  }
+  select:hover, button:hover {
+    border-color: var(--border-bright);
+    background: var(--panel-3);
+  }
+  button:active { transform: translateY(1px); }
+
+  .pill-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 9px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-family: var(--mono);
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .pill-badge.connected {
+    color: var(--green);
+    border-color: rgba(0, 230, 118, 0.4);
+    background: rgba(0, 230, 118, 0.08);
+  }
+
+  .btn-export {
+    border-color: rgba(0, 230, 118, 0.45);
+    color: var(--green);
+  }
+  .btn-export.exporting {
+    background: rgba(255, 42, 75, 0.18);
+    border-color: var(--rec);
+    color: #fff;
+    animation: pulse 0.8s infinite alternate;
+  }
+
+  /* WORKSPACE */
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(380px, 1.05fr) minmax(500px, 1.25fr);
+    gap: 10px;
+    padding: 10px;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  @media (max-width: 1040px) {
+    .workspace {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto 1fr;
+      overflow-y: auto;
+    }
+    html, body { overflow: auto; }
+    .app { height: auto; min-height: 100vh; }
+  }
+
+  /* LEFT: STAGE + TRANSPORT */
+  .stage-col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  .preview-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 220px;
+    background: #040508;
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .preview-wrap.is-recording {
+    border-color: var(--rec);
+    box-shadow: 0 0 26px var(--rec-glow) inset, 0 0 18px var(--rec-glow);
+  }
+  .preview-wrap.is-resampling {
+    border-color: var(--amber);
+    box-shadow: 0 0 24px var(--amber-glow) inset;
+  }
+  .preview-wrap.is-playing {
+    border-color: rgba(0, 229, 255, 0.55);
+  }
+
+  #previewCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: contain;
+  }
+
+  .preview-hud-top {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    gap: 8px;
+  }
+
+  .hud-chip {
+    background: rgba(9, 11, 16, 0.78);
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 4px 9px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .hud-chip.rec {
+    background: rgba(255, 42, 75, 0.85);
+    border-color: #ff758a;
+    color: #fff;
+  }
+  .hud-chip.resample {
+    background: rgba(255, 176, 0, 0.9);
+    border-color: #ffd060;
+    color: #111;
+  }
+  .hud-chip.play {
+    border-color: rgba(0, 229, 255, 0.5);
+    color: var(--cyan);
+  }
+
+  .hud-actions {
+    pointer-events: auto;
+    display: flex;
+    gap: 6px;
+  }
+  .hud-btn {
+    background: rgba(9, 11, 16, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #fff;
+    padding: 4px 8px;
+    font-size: 11px;
+    border-radius: 5px;
+  }
+
+  /* STAGE TIMELINE & PROGRESS FEEDBACK */
+  .stage-meters {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .meter-row {
+    display: grid;
+    grid-template-columns: 95px 1fr 90px;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  .meter-label {
+    color: var(--muted);
+    font-weight: 700;
+    font-size: 10px;
+    letter-spacing: 0.05em;
+  }
+  .meter-readout {
+    text-align: right;
+    color: var(--text);
+    font-size: 10px;
+  }
+
+  .scrub-track {
+    position: relative;
+    height: 16px;
+    background: #0a0d14;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    cursor: ew-resize;
+  }
+  .scrub-fill {
+    position: absolute;
+    top: 0; left: 0; bottom: 0;
+    width: 0%;
+    background: linear-gradient(90deg, rgba(0, 229, 255, 0.25), rgba(0, 229, 255, 0.6));
+    pointer-events: none;
+  }
+  .scrub-playhead {
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 3px;
+    background: var(--cyan);
+    box-shadow: 0 0 8px var(--cyan);
+    left: 0%;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+  .scrub-track.is-scrubbing .scrub-playhead {
+    background: var(--amber);
+    box-shadow: 0 0 10px var(--amber);
+    width: 4px;
+  }
+
+  .hold-track {
+    position: relative;
+    height: 10px;
+    background: #0a0d14;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .hold-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--violet), var(--cyan));
+    transition: width 0.04s linear;
+  }
+  .hold-fill.rec-fill {
+    background: linear-gradient(90deg, #ff2a4b, #ff758a);
+  }
+
+  /* TRANSPORT DECK */
+  .transport {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .transport-buttons {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr 1fr 1fr 1.2fr;
+    gap: 6px;
+  }
+
+  .btn-rec-main {
+    background: linear-gradient(180deg, #2b131b, #1e0d13);
+    border: 1px solid rgba(255, 42, 75, 0.65);
+    color: #fff;
+    padding: 10px 8px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+  .btn-rec-main:hover {
+    background: linear-gradient(180deg, #3c1723, #291018);
+    border-color: var(--rec);
+  }
+  .btn-rec-main.active {
+    background: var(--rec);
+    border-color: #ff8ea0;
+    box-shadow: 0 0 18px var(--rec-glow);
+  }
+  .btn-rec-sub {
+    font-family: var(--mono);
+    font-size: 9px;
+    opacity: 0.85;
+    font-weight: 600;
+  }
+
+  .btn-transport {
+    padding: 8px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-size: 11px;
+  }
+  .btn-transport.on-cyan {
+    border-color: var(--cyan);
+    background: rgba(0, 229, 255, 0.14);
+    color: var(--cyan);
+  }
+  .btn-transport.on-amber {
+    border-color: var(--amber);
+    background: rgba(255, 176, 0, 0.18);
+    color: var(--amber);
+  }
+  .btn-transport.resampling {
+    background: var(--amber);
+    color: #111;
+    border-color: #ffe08a;
+    font-weight: 800;
+    box-shadow: 0 0 16px var(--amber-glow);
+  }
+
+  .master-params {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  /* SCRUBBY PARAMETER WIDGET */
+  .param-scrub {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 5px 7px;
+    background: #0d1018;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    cursor: ew-resize;
+    overflow: hidden;
+    font-family: var(--mono);
+    font-size: 10px;
+    touch-action: none;
+  }
+  .param-scrub:hover {
+    border-color: var(--cyan);
+  }
+  .param-scrub.dragging {
+    border-color: var(--amber);
+    background: #151924;
+  }
+  .param-fill {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    background: rgba(0, 229, 255, 0.13);
+    pointer-events: none;
+    width: 50%;
+  }
+  .param-scrub.amber-fill .param-fill {
+    background: rgba(255, 176, 0, 0.18);
+  }
+  .param-scrub.violet-fill .param-fill {
+    background: rgba(168, 85, 247, 0.18);
+  }
+  .param-name {
+    position: relative;
+    z-index: 1;
+    color: var(--muted);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    pointer-events: none;
+  }
+  .param-val {
+    position: relative;
+    z-index: 1;
+    color: var(--text);
+    font-weight: 700;
+    pointer-events: none;
+  }
+  .param-inline-input {
+    position: relative;
+    z-index: 2;
+    width: 52px;
+    background: #06080c;
+    color: var(--cyan);
+    border: 1px solid var(--cyan);
+    border-radius: 3px;
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 1px 3px;
+    text-align: right;
+  }
+
+  /* RIGHT: 8 SLOTS GRID */
+  .slots-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(4, 1fr);
+    gap: 8px;
+    min-height: 0;
+  }
+  @media (min-width: 1500px) {
+    .slots-grid {
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+    }
+  }
+
+  .slot-card {
+    background: var(--panel);
+    border: 1.5px solid var(--border);
+    border-radius: 9px;
+    padding: 7px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 5px;
+    cursor: pointer;
+    position: relative;
+    transition: border-color 0.14s, box-shadow 0.14s, background 0.14s;
+    min-height: 122px;
+  }
+  .slot-card:hover {
+    border-color: var(--border-bright);
+    background: var(--panel-2);
+  }
+  .slot-card.armed {
+    border-style: dashed;
+    border-color: rgba(255, 176, 0, 0.7);
+  }
+  .slot-card.selected {
+    border-color: rgba(255, 255, 255, 0.45);
+  }
+  .slot-card.playing {
+    border-style: solid;
+    border-color: var(--cyan);
+    box-shadow: 0 0 14px var(--cyan-glow);
+    background: #131c29;
+  }
+  .slot-card.recording {
+    border-style: solid;
+    border-color: var(--rec);
+    box-shadow: 0 0 16px var(--rec-glow);
+    background: #231118;
+  }
+  .slot-card.dragover {
+    border-color: var(--green);
+    background: rgba(0, 230, 118, 0.1);
+  }
+
+  .slot-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .slot-id-wrap {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .slot-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 800;
+    background: var(--panel-3);
+    color: var(--text);
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  .slot-card.playing .slot-num {
+    background: var(--cyan);
+    color: #05080c;
+  }
+  .slot-card.recording .slot-num {
+    background: var(--rec);
+    color: #fff;
+  }
+
+  .slot-status {
+    font-family: var(--mono);
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--dim);
+    text-transform: uppercase;
+  }
+  .slot-card.playing .slot-status { color: var(--cyan); }
+  .slot-card.recording .slot-status { color: var(--rec); }
+
+  .slot-mini-btns {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .slot-icon-btn {
+    padding: 2px 5px;
+    font-size: 10px;
+    line-height: 1.1;
+    border-radius: 4px;
+    background: #0d1018;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .slot-icon-btn:hover { color: #fff; border-color: var(--border-bright); }
+  .slot-icon-btn.rec-dot { color: var(--rec); border-color: rgba(255,42,75,0.4); }
+  .slot-icon-btn.rec-dot:hover { background: var(--rec); color: #fff; }
+
+  .slot-mid {
+    display: grid;
+    grid-template-columns: 64px 1fr;
+    gap: 7px;
+    align-items: center;
+  }
+  .slot-thumb {
+    width: 64px;
+    height: 36px;
+    background: #06080d;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--dim);
+  }
+  .slot-thumb canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+  }
+
+  .slot-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .slot-meta {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--muted);
+  }
+  .mini-bar {
+    height: 5px;
+    background: #080a10;
+    border-radius: 3px;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+  .mini-bar-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--cyan);
+  }
+  .mini-bar-fill.hold {
+    background: var(--violet);
+  }
+  .slot-card.recording .mini-bar-fill {
+    background: var(--rec);
+  }
+
+  .slot-params {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+
+  /* BOTTOM SHORTCUT BAR */
+  .shortcut-bar {
+    background: #07090e;
+    border-top: 1px solid var(--border);
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .shortcut-line {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .shortcut-line::-webkit-scrollbar { display: none; }
+  .kbd {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: var(--panel-3);
+    border: 1px solid var(--border-bright);
+    color: #fff;
+    font-weight: 700;
+    margin-right: 3px;
+  }
+
+  /* MODALS */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 6, 10, 0.78);
+    backdrop-filter: blur(5px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 18px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--panel);
+    border: 1px solid var(--border-bright);
+    border-radius: 12px;
+    max-width: 760px;
+    width: 100%;
+    max-height: 86vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+  }
+  .modal-head {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+  }
+  .modal-body {
+    padding: 16px;
+    overflow-y: auto;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--text);
+  }
+  .guide-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 14px;
+  }
+  .guide-box {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .guide-box h4 {
+    margin: 0 0 8px;
+    font-size: 12px;
+    color: var(--cyan);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .guide-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 3px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-size: 11.5px;
+  }
+  .joy-map-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    margin-bottom: 6px;
+  }
+  .joy-live-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 8px;
+  }
+  .joy-btn-ind {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 3px 6px;
+    border-radius: 4px;
+    background: #0a0d14;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .joy-btn-ind.pressed {
+    background: var(--green);
+    color: #05080c;
+    border-color: #fff;
+    font-weight: 800;
+  }
+
+  .toast {
+    position: fixed;
+    top: 58px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(17, 21, 30, 0.94);
+    border: 1px solid var(--cyan);
+    color: #fff;
+    padding: 7px 14px;
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    z-index: 200;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- TOP HEADER -->
+  <header class="topbar">
+    <div class="brand">
+      <div id="brandLed" class="brand-led"></div>
+      <span>LOOPARENE</span>
+    </div>
+
+    <div class="top-controls">
+      <select id="sourceSelect" title="Video Input Source">
+        <option value="synth">SYNTH VISUALS (Built-in)</option>
+      </select>
+
+      <select id="resSelect" title="Capture Resolution & FPS">
+        <option value="480x270@24">480×270 · 24fps (Fast)</option>
+        <option value="640x360@24" selected>640×360 · 24fps (Std)</option>
+        <option value="854x480@24">854×480 · 24fps (High)</option>
+        <option value="640x360@30">640×360 · 30fps (Smooth)</option>
+      </select>
+
+      <button id="btnCamMonitor" title="Show Live Camera when idle or PiP (Key: C)">CAM MON: ON</button>
+
+      <span id="memBadge" class="pill-badge" title="Total frames buffered across 8 slots">0F · 0MB</span>
+
+      <button id="btnJoystick" class="pill-badge" title="Joystick / Gamepad Setup">🎮 NO PAD</button>
+
+      <button id="btnExportSlot" title="Export active slot loop to video file">⬇ EXPORT SLOT</button>
+      <button id="btnExportLive" class="btn-export" title="Record live performance output to video (Key: E)">● EXPORT LIVE</button>
+      <button id="btnGuide" title="Keyboard & Joystick Guide (Key: ?)">? GUIDE</button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="workspace">
+    <!-- LEFT: PREVIEW + TIMELINE + TRANSPORT -->
+    <section class="stage-col">
+      <div id="previewWrap" class="preview-wrap">
+        <canvas id="previewCanvas" width="960" height="540"></canvas>
+
+        <div class="preview-hud-top">
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <span id="hudState" class="hud-chip">IDLE · LIVE SOURCE</span>
+            <span id="hudSlotInfo" class="hud-chip" style="display:none;"></span>
+          </div>
+          <div class="hud-actions">
+            <button id="btnFullscreen" class="hud-btn" title="Fullscreen Preview (Key: F)">⛶ FULL</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- STAGE VISUAL TIME FEEDBACK -->
+      <div class="stage-meters">
+        <div class="meter-row">
+          <span class="meter-label" id="clipMeterLabel">CLIP SCRUB</span>
+          <div id="scrubTrack" class="scrub-track" title="Click or drag to time-scrub active recording">
+            <div id="scrubFill" class="scrub-fill"></div>
+            <div id="scrubPlayhead" class="scrub-playhead"></div>
+          </div>
+          <span class="meter-readout" id="clipMeterReadout">0 / 0F</span>
+        </div>
+
+        <div class="meter-row">
+          <span class="meter-label" id="holdMeterLabel">STAGE TIMER</span>
+          <div class="hold-track" title="Time remaining before advancing to next slot">
+            <div id="holdFill" class="hold-fill"></div>
+          </div>
+          <span class="meter-readout" id="holdMeterReadout">-- / --</span>
+        </div>
+      </div>
+
+      <!-- TRANSPORT & MASTER SCRUBBY CONTROLS -->
+      <div class="transport">
+        <div class="transport-buttons">
+          <button id="btnTapRec" class="btn-rec-main" title="Tap once to Record, tap again to Stop & Loop (Key: Space)">
+            <span id="recMainText">● TAP TO REC</span>
+            <span id="recSubText" class="btn-rec-sub">TARGET → SLOT 01</span>
+          </button>
+
+          <button id="btnPlayPause" class="btn-transport" title="Play / Pause Loop Sequencer (Key: P)">
+            <span id="playPauseIcon">▶ PLAY</span>
+            <span class="btn-rec-sub">KEY [P]</span>
+          </button>
+
+          <button id="btnJumpNext" class="btn-transport" title="Execute Next-Slot Rule now (Key: N)">
+            <span>⏭ NEXT</span>
+            <span class="btn-rec-sub">KEY [N]</span>
+          </button>
+
+          <button id="btnScrubMode" class="btn-transport" title="Hold/Toggle Manual Time-Scrub Mode (Key: S)">
+            <span>⌖ SCRUB</span>
+            <span class="btn-rec-sub">KEY [S]</span>
+          </button>
+
+          <button id="btnResample" class="btn-transport" title="Record your live scrubbing/remixing into a new slot (Key: X)">
+            <span id="resampleText">◉ RESAMPLE</span>
+            <span class="btn-rec-sub">KEY [X]</span>
+          </button>
+        </div>
+
+        <div class="master-params">
+          <div id="masterScrubCtrl" class="param-scrub amber-fill" title="Click & drag over SCRUB POS to scratch through frames">
+            <div class="param-fill" style="width:0%"></div>
+            <span class="param-name">SCRUB POS</span>
+            <span class="param-val">0%</span>
+          </div>
+          <div id="masterSpeedCtrl" class="param-scrub" title="Click & drag over MASTER SPD to scale speed globally">
+            <div class="param-fill" style="width:25%"></div>
+            <span class="param-name">MASTER SPD</span>
+            <span class="param-val">1.00x</span>
+          </div>
+          <div id="masterAutoCtrl" class="param-scrub violet-fill" title="Click to toggle Auto-Advance between slots">
+            <div class="param-fill" style="width:100%"></div>
+            <span class="param-name">SEQUENCE</span>
+            <span class="param-val">AUTO ON</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: 8 LOOP SLOTS -->
+    <section id="slotsGrid" class="slots-grid"></section>
+  </main>
+
+  <!-- BOTTOM SHORTCUT LINE -->
+  <footer class="shortcut-bar">
+    <div class="shortcut-line">
+      <span><span class="kbd">SPACE</span>Tap Rec/Loop</span>
+      <span><span class="kbd">1-8</span>Select/Play Slot</span>
+      <span><span class="kbd">R</span>Rec Selected</span>
+      <span><span class="kbd">P</span>Play/Pause</span>
+      <span><span class="kbd">S</span>Scrub</span>
+      <span><span class="kbd">X</span>Resample Scrub</span>
+      <span><span class="kbd">N</span>Next Slot</span>
+      <span><span class="kbd">←/→</span>Speed</span>
+      <span><span class="kbd">↑/↓</span>Hold Time</span>
+      <span><span class="kbd">M</span>Mode</span>
+      <span><span class="kbd">T</span>Next Rule</span>
+      <span><span class="kbd">E</span>Export Video</span>
+      <span><span class="kbd">DEL</span>Clear</span>
+      <span><span class="kbd">?</span>Full Guide</span>
+    </div>
+    <span style="color:var(--cyan); margin-left:10px; font-weight:700;">DRAG ANY PARAM LABEL TO SLIDE</span>
+  </footer>
+</div>
+
+<!-- HIDDEN VIDEO & IMPORT INPUT -->
+<video id="camVideo" autoplay playsinline muted style="display:none;"></video>
+<input id="fileImportInput" type="file" accept="video/*" style="display:none;" />
+
+<!-- TOAST -->
+<div id="toast" class="toast"></div>
+
+<!-- GUIDE MODAL -->
+<div id="guideModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <span>LOOPARENE — KEYBOARD, DRAG & JOYSTICK GUIDE</span>
+      <button onclick="closeModals()">✕ CLOSE</button>
+    </div>
+    <div class="modal-body">
+      <div class="guide-grid">
+        <div class="guide-box">
+          <h4>Instant Loop Workflow</h4>
+          <div class="guide-row"><span>Start Recording</span><b>Tap SPACE / Joystick A</b></div>
+          <div class="guide-row"><span>Stop & Loop Instantly</span><b>Tap SPACE / Joystick A again</b></div>
+          <div class="guide-row"><span>Drag-over Parameters</span><b>Click & drag horizontally on any label</b></div>
+          <div class="guide-row"><span>Exact Value / Reset</span><b>Double-click number / Right-click reset</b></div>
+          <div class="guide-row"><span>Import Video Clip</span><b>Drag & drop video onto any Slot 1–8</b></div>
+          <div class="guide-row"><span>Scrub & Re-record</span><b>Drag Timeline/SCRUB POS + press X</b></div>
+        </div>
+
+        <div class="guide-box">
+          <h4>Keyboard Shortcuts</h4>
+          <div class="guide-row"><span>Tap Rec / Stop & Loop</span><b>SPACE</b></div>
+          <div class="guide-row"><span>Trigger / Select Slot 1–8</span><b>1 – 8</b></div>
+          <div class="guide-row"><span>Record into Selected Slot</span><b>R (or Shift + 1–8)</b></div>
+          <div class="guide-row"><span>Play / Pause Sequencer</span><b>P</b></div>
+          <div class="guide-row"><span>Jump via Next Rule</span><b>N</b></div>
+          <div class="guide-row"><span>Toggle Scrub Mode</span><b>S</b></div>
+          <div class="guide-row"><span>Resample Scrub Rec</span><b>X</b></div>
+          <div class="guide-row"><span>Speed - / + (Active Slot)</span><b>← / →</b></div>
+          <div class="guide-row"><span>Hold Time - / +</span><b>↓ / ↑</b></div>
+          <div class="guide-row"><span>Cycle Play Mode</span><b>M</b></div>
+          <div class="guide-row"><span>Cycle Next-Slot Rule</span><b>T</b></div>
+          <div class="guide-row"><span>Camera Monitor On/Off</span><b>C</b></div>
+          <div class="guide-row"><span>Start / Stop Live Export</span><b>E</b></div>
+          <div class="guide-row"><span>Fullscreen Preview</span><b>F</b></div>
+          <div class="guide-row"><span>Clear Selected Slot</span><b>Delete / Backspace</b></div>
+        </div>
+
+        <div class="guide-box">
+          <h4>Slot Parameters</h4>
+          <div class="guide-row"><span>SPEED</span><b>0.10x to 4.00x playback speed</b></div>
+          <div class="guide-row"><span>MODE</span><b>FWD · BWD · P-PONG · STUTTER · CHAOS</b></div>
+          <div class="guide-row"><span>HOLD</span><b>0.5s–30s before next slot (or ∞ HOLD)</b></div>
+          <div class="guide-row"><span>NEXT</span><b>NEXT · PREV · RAND · FIRST · LAST</b></div>
+        </div>
+
+        <div class="guide-box">
+          <h4>Default Joystick Mapping</h4>
+          <div class="guide-row"><span>Button 0 (A / Cross)</span><b>Tap Rec / Stop & Loop</b></div>
+          <div class="guide-row"><span>Button 1 (B / Circle)</span><b>Jump to Next Slot</b></div>
+          <div class="guide-row"><span>Button 2 (X / Square)</span><b>Resample Scrub Start/Stop</b></div>
+          <div class="guide-row"><span>Button 3 (Y / Triangle)</span><b>Play / Pause</b></div>
+          <div class="guide-row"><span>LB / RB (Btns 4 / 5)</span><b>Select Prev / Next Slot</b></div>
+          <div class="guide-row"><span>Left Stick X (Axis 0)</span><b>Live Analog Time-Scrub</b></div>
+          <div class="guide-row"><span>Right Stick Y (Axis 3)</span><b>Live Master Speed Mod</b></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- JOYSTICK MAPPER MODAL -->
+<div id="joyModal" class="modal-backdrop">
+  <div class="modal" style="max-width:520px;">
+    <div class="modal-head">
+      <span>🎮 JOYSTICK / GAMEPAD SETUP</span>
+      <button onclick="closeModals()">✕ CLOSE</button>
+    </div>
+    <div class="modal-body">
+      <p id="joyStatusText" style="margin-top:0; color:var(--muted);">
+        Connect any USB/Bluetooth gamepad and press any button to wake it up.
+      </p>
+
+      <div id="joyMapperList"></div>
+
+      <div style="margin-top:12px;">
+        <div style="font-size:11px; color:var(--muted); font-weight:700;">LIVE BUTTONS & AXES</div>
+        <div id="joyLiveBtns" class="joy-live-btns"></div>
+        <div id="joyLiveAxes" style="font-family:var(--mono); font-size:10px; color:var(--cyan); margin-top:8px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================
+  // CONSTANTS & STATE
+  // =========================================================
+  const PLAY_MODES = ['FWD', 'BWD', 'P-PONG', 'STUTTER', 'CHAOS'];
+  const NEXT_RULES = ['NEXT', 'PREV', 'RAND', 'FIRST', 'LAST'];
+  const MAX_FRAMES_PER_SLOT = 600; // safety guard (~25s @ 24fps)
+
+  const state = {
+    sourceMode: 'synth', // 'synth' or deviceId
+    camStream: null,
+    camReady: false,
+    camMonitor: true,
+
+    captureW: 640,
+    captureH: 360,
+    captureFps: 24,
+
+    slots: [],
+    selectedSlot: 0,     // UI focused slot (0..7)
+    activeSlot: -1,      // Currently playing slot (0..7 or -1)
+    armedRecSlot: 0,     // Next target slot for Tap-to-Rec
+
+    isRecording: false,
+    recSlotIndex: 0,
+    recStartTime: 0,
+    lastCaptureTime: 0,
+
+    isResampling: false,
+    resampleTargetSlot: 0,
+    resampleFrames: [],
+    resampleStartTime: 0,
+    lastResampleCapTime: 0,
+
+    isPlaying: false,
+    autoAdvance: true,
+    masterSpeed: 1.0,
+
+    scrubActive: false,
+    scrubPos: 0, // 0..1
+
+    // Export state
+    isExportingLive: false,
+    mediaRecorder: null,
+    exportChunks: [],
+    exportStartTime: 0,
+
+    // Joystick
+    gamepadIndex: null,
+    prevPadButtons: [],
+    rebindingAction: null,
+    joyMap: {
+      tapRec: 0,
+      jumpNext: 1,
+      resample: 2,
+      playPause: 3,
+      prevSlot: 4,
+      nextSlot: 5,
+      cycleMode: 7
+    }
+  };
+
+  for (let i = 0; i < 8; i++) {
+    state.slots.push({
+      id: i,
+      frames: [],       // Array<HTMLCanvasElement>
+      fps: 24,
+      speed: 1.0,
+      mode: 'FWD',
+      holdTime: 4.0,    // seconds, Infinity = ∞ HOLD
+      nextRule: 'NEXT',
+      cursor: 0,
+      direction: 1,     // for P-PONG
+      holdElapsed: 0,
+      chaosAccum: 0,
+      stutterBase: 0,
+      stutterCounter: 0,
+      thumbDirty: true
+    });
+  }
+
+  // =========================================================
+  // DOM REFERENCES
+  // =========================================================
+  const el = {
+    brandLed: document.getElementById('brandLed'),
+    sourceSelect: document.getElementById('sourceSelect'),
+    resSelect: document.getElementById('resSelect'),
+    btnCamMonitor: document.getElementById('btnCamMonitor'),
+    memBadge: document.getElementById('memBadge'),
+    btnJoystick: document.getElementById('btnJoystick'),
+    btnExportSlot: document.getElementById('btnExportSlot'),
+    btnExportLive: document.getElementById('btnExportLive'),
+    btnGuide: document.getElementById('btnGuide'),
+
+    previewWrap: document.getElementById('previewWrap'),
+    previewCanvas: document.getElementById('previewCanvas'),
+    hudState: document.getElementById('hudState'),
+    hudSlotInfo: document.getElementById('hudSlotInfo'),
+    btnFullscreen: document.getElementById('btnFullscreen'),
+
+    scrubTrack: document.getElementById('scrubTrack'),
+    scrubFill: document.getElementById('scrubFill'),
+    scrubPlayhead: document.getElementById('scrubPlayhead'),
+    clipMeterLabel: document.getElementById('clipMeterLabel'),
+    clipMeterReadout: document.getElementById('clipMeterReadout'),
+    holdMeterLabel: document.getElementById('holdMeterLabel'),
+    holdFill: document.getElementById('holdFill'),
+    holdMeterReadout: document.getElementById('holdMeterReadout'),
+
+    btnTapRec: document.getElementById('btnTapRec'),
+    recMainText: document.getElementById('recMainText'),
+    recSubText: document.getElementById('recSubText'),
+    btnPlayPause: document.getElementById('btnPlayPause'),
+    playPauseIcon: document.getElementById('playPauseIcon'),
+    btnJumpNext: document.getElementById('btnJumpNext'),
+    btnScrubMode: document.getElementById('btnScrubMode'),
+    btnResample: document.getElementById('btnResample'),
+    resampleText: document.getElementById('resampleText'),
+
+    masterScrubCtrl: document.getElementById('masterScrubCtrl'),
+    masterSpeedCtrl: document.getElementById('masterSpeedCtrl'),
+    masterAutoCtrl: document.getElementById('masterAutoCtrl'),
+
+    slotsGrid: document.getElementById('slotsGrid'),
+    camVideo: document.getElementById('camVideo'),
+    fileImportInput: document.getElementById('fileImportInput'),
+    toast: document.getElementById('toast'),
+    guideModal: document.getElementById('guideModal'),
+    joyModal: document.getElementById('joyModal'),
+    joyStatusText: document.getElementById('joyStatusText'),
+    joyMapperList: document.getElementById('joyMapperList'),
+    joyLiveBtns: document.getElementById('joyLiveBtns'),
+    joyLiveAxes: document.getElementById('joyLiveAxes')
+  };
+
+  const previewCtx = el.previewCanvas.getContext('2d', { alpha: false });
+
+  // Offscreen synth visual generator canvas
+  const synthCanvas = document.createElement('canvas');
+  synthCanvas.width = 640;
+  synthCanvas.height = 360;
+  const synthCtx = synthCanvas.getContext('2d');
+
+  // =========================================================
+  // UTILITIES & TOAST
+  // =========================================================
+  let toastTimer = null;
+  function showToast(msg) {
+    el.toast.textContent = msg;
+    el.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2200);
+  }
+
+  function freeFrames(frames) {
+    for (const c of frames) {
+      c.width = 0;
+      c.height = 0;
+    }
+    frames.length = 0;
+  }
+
+  function updateMemoryBadge() {
+    let totalFrames = 0;
+    let totalBytes = 0;
+    for (const s of state.slots) {
+      totalFrames += s.frames.length;
+      for (const f of s.frames) {
+        totalBytes += f.width * f.height * 4;
+      }
+    }
+    const mb = (totalBytes / (1024 * 1024)).toFixed(0);
+    el.memBadge.textContent = `${totalFrames}F · ${mb}MB`;
+  }
+
+  function findNextEmptySlot(startFrom = 0) {
+    for (let offset = 0; offset < 8; offset++) {
+      const idx = (startFrom + offset) % 8;
+      if (state.slots[idx].frames.length === 0) return idx;
+    }
+    return state.selectedSlot; // if all full, target selected
+  }
+
+  function getPopulatedIndices() {
+    const list = [];
+    for (let i = 0; i < 8; i++) {
+      if (state.slots[i].frames.length > 0) list.push(i);
+    }
+    return list;
+  }
+
+  function resolveNextSlotIndex(fromIndex) {
+    const pop = getPopulatedIndices();
+    if (pop.length === 0) return -1;
+    if (pop.length === 1) return pop[0];
+
+    const slot = state.slots[fromIndex];
+    const rule = slot.nextRule;
+    const posInPop = pop.indexOf(fromIndex);
+
+    if (rule === 'FIRST') return pop[0];
+    if (rule === 'LAST') return pop[pop.length - 1];
+    if (rule === 'RAND') {
+      const others = pop.filter(i => i !== fromIndex);
+      return others[Math.floor(Math.random() * others.length)];
+    }
+    if (rule === 'PREV') {
+      if (posInPop === -1) return pop[pop.length - 1];
+      return pop[(posInPop - 1 + pop.length) % pop.length];
+    }
+    // Default NEXT
+    if (posInPop === -1) {
+      for (let off = 1; off <= 8; off++) {
+        const cand = (fromIndex + off) % 8;
+        if (state.slots[cand].frames.length > 0) return cand;
+      }
+      return pop[0];
+    }
+    return pop[(posInPop + 1) % pop.length];
+  }
+
+  // =========================================================
+  // SCRUBBY DRAG-OVER-LABEL PARAMETER SYSTEM
+  // =========================================================
+  function attachScrubParam(elem, cfg) {
+    // cfg: { type: 'number'|'enum', get, set, min, max, step, options, format, defaultVal, onUpdate }
+    const fillEl = elem.querySelector('.param-fill');
+    const valEl = elem.querySelector('.param-val');
+
+    function refreshVisual() {
+      const v = cfg.get();
+      valEl.textContent = cfg.format ? cfg.format(v) : String(v);
+      if (fillEl) {
+        if (cfg.type === 'number') {
+          const pct = Math.max(0, Math.min(100, ((v - cfg.min) / (cfg.max - cfg.min)) * 100));
+          fillEl.style.width = `${isFinite(pct) ? pct : 100}%`;
+        } else if (cfg.type === 'enum') {
+          const idx = cfg.options.indexOf(v);
+          const pct = ((idx + 1) / cfg.options.length) * 100;
+          fillEl.style.width = `${pct}%`;
+        }
+      }
+    }
+
+    elem._refreshScrub = refreshVisual;
+    refreshVisual();
+
+    let startX = 0;
+    let startVal = null;
+    let moved = 0;
+    let enumAccum = 0;
+
+    elem.addEventListener('pointerdown', (e) => {
+      if (e.button === 2) return;
+      e.stopPropagation();
+      elem.setPointerCapture(e.pointerId);
+      elem.classList.add('dragging');
+      startX = e.clientX;
+      startVal = cfg.get();
+      moved = 0;
+      enumAccum = 0;
+    });
+
+    elem.addEventListener('pointermove', (e) => {
+      if (!elem.hasPointerCapture(e.pointerId)) return;
+      e.stopPropagation();
+      const dx = e.clientX - startX;
+      moved = Math.max(moved, Math.abs(dx));
+      const sensitivity = e.shiftKey ? 0.25 : 1.0;
+
+      if (cfg.type === 'number') {
+        const range = cfg.max - cfg.min;
+        const delta = (dx / 130) * range * sensitivity;
+        let next = startVal + delta;
+        if (cfg.step) next = Math.round(next / cfg.step) * cfg.step;
+        next = Math.max(cfg.min, Math.min(cfg.max, next));
+        if (cfg.allowInfinityAbove && next >= cfg.max) {
+          cfg.set(Infinity);
+        } else {
+          if (!isFinite(startVal) && dx < -6) next = cfg.max - cfg.step;
+          cfg.set(Number(next.toFixed(3)));
+        }
+        refreshVisual();
+        if (cfg.onUpdate) cfg.onUpdate(cfg.get());
+      } else if (cfg.type === 'enum') {
+        const stepPx = 22;
+        const steps = Math.trunc((dx * sensitivity) / stepPx);
+        if (steps !== enumAccum) {
+          enumAccum = steps;
+          const baseIdx = cfg.options.indexOf(startVal);
+          const len = cfg.options.length;
+          const nextIdx = ((baseIdx + steps) % len + len) % len;
+          cfg.set(cfg.options[nextIdx]);
+          refreshVisual();
+          if (cfg.onUpdate) cfg.onUpdate(cfg.get());
+        }
+      }
+    });
+
+    elem.addEventListener('pointerup', (e) => {
+      if (!elem.hasPointerCapture(e.pointerId)) return;
+      e.stopPropagation();
+      elem.releasePointerCapture(e.pointerId);
+      elem.classList.remove('dragging');
+
+      // Single click without drag on enum/toggle
+      if (moved < 4) {
+        if (cfg.type === 'enum') {
+          const idx = cfg.options.indexOf(cfg.get());
+          cfg.set(cfg.options[(idx + 1) % cfg.options.length]);
+          refreshVisual();
+          if (cfg.onUpdate) cfg.onUpdate(cfg.get());
+        } else if (cfg.onClick) {
+          cfg.onClick();
+          refreshVisual();
+        }
+      }
+    });
+
+    // Double click numeric parameter to type exact value
+    if (cfg.type === 'number') {
+      elem.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        const inp = document.createElement('input');
+        inp.type = 'number';
+        inp.step = cfg.step || '0.1';
+        inp.className = 'param-inline-input';
+        const cur = cfg.get();
+        inp.value = isFinite(cur) ? cur : cfg.max;
+        valEl.style.display = 'none';
+        elem.appendChild(inp);
+        inp.focus();
+        inp.select();
+
+        const commit = () => {
+          const parsed = parseFloat(inp.value);
+          if (!isNaN(parsed)) {
+            if (cfg.allowInfinityAbove && parsed <= 0) {
+              cfg.set(Infinity);
+            } else {
+              cfg.set(Math.max(cfg.min, Math.min(cfg.max, parsed)));
+            }
+            if (cfg.onUpdate) cfg.onUpdate(cfg.get());
+          }
+          inp.remove();
+          valEl.style.display = '';
+          refreshVisual();
+        };
+        inp.addEventListener('blur', commit);
+        inp.addEventListener('keydown', (ke) => {
+          ke.stopPropagation();
+          if (ke.key === 'Enter') commit();
+          if (ke.key === 'Escape') { inp.remove(); valEl.style.display = ''; }
+        });
+      });
+    }
+
+    // Right click to reset to default
+    elem.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (cfg.defaultVal !== undefined) {
+        cfg.set(cfg.defaultVal);
+        refreshVisual();
+        if (cfg.onUpdate) cfg.onUpdate(cfg.get());
+      }
+    });
+  }
+
+  // =========================================================
+  // BUILD 8 SLOT CARDS
+  // =========================================================
+  const slotEls = [];
+  let importTargetSlot = 0;
+
+  function buildSlotsUI() {
+    el.slotsGrid.innerHTML = '';
+    slotEls.length = 0;
+
+    state.slots.forEach((slot, idx) => {
+      const card = document.createElement('div');
+      card.className = 'slot-card';
+      card.innerHTML = `
+        <div class="slot-head">
+          <div class="slot-id-wrap">
+            <span class="slot-num">0${idx + 1}</span>
+            <span class="slot-status">EMPTY</span>
+          </div>
+          <div class="slot-mini-btns">
+            <button class="slot-icon-btn rec-dot" title="Record directly into Slot ${idx + 1}">●</button>
+            <button class="slot-icon-btn btn-import" title="Load video file into Slot ${idx + 1}">↑</button>
+            <button class="slot-icon-btn btn-clear" title="Clear Slot ${idx + 1}">✕</button>
+          </div>
+        </div>
+
+        <div class="slot-mid">
+          <div class="slot-thumb"><span class="thumb-empty">--</span><canvas width="64" height="36" style="display:none;"></canvas></div>
+          <div class="slot-bars">
+            <div class="slot-meta">
+              <span class="meta-frames">0F · 0.0s</span>
+              <span class="meta-next">→ --</span>
+            </div>
+            <div class="mini-bar" title="Clip Frame Playhead">
+              <div class="mini-bar-fill fill-clip"></div>
+            </div>
+            <div class="mini-bar" title="Slot Duration Countdown">
+              <div class="mini-bar-fill hold fill-hold"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="slot-params">
+          <div class="param-scrub p-speed" title="Drag left/right on SPEED to adjust">
+            <div class="param-fill"></div>
+            <span class="param-name">SPEED</span>
+            <span class="param-val">1.00x</span>
+          </div>
+          <div class="param-scrub p-mode" title="Click or drag on MODE">
+            <div class="param-fill"></div>
+            <span class="param-name">MODE</span>
+            <span class="param-val">FWD</span>
+          </div>
+          <div class="param-scrub violet-fill p-hold" title="Drag HOLD time before next slot (drag far right for ∞)">
+            <div class="param-fill"></div>
+            <span class="param-name">HOLD</span>
+            <span class="param-val">4.0s</span>
+          </div>
+          <div class="param-scrub violet-fill p-next" title="Click or drag NEXT rule: NEXT / PREV / RAND / FIRST / LAST">
+            <div class="param-fill"></div>
+            <span class="param-name">NEXT</span>
+            <span class="param-val">NEXT</span>
+          </div>
+        </div>
+      `;
+
+      // Card click -> select & trigger slot if populated
+      card.addEventListener('click', () => selectAndTriggerSlot(idx));
+
+      // Mini buttons
+      card.querySelector('.rec-dot').addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleRecordIntoSlot(idx);
+      });
+      card.querySelector('.btn-import').addEventListener('click', (e) => {
+        e.stopPropagation();
+        importTargetSlot = idx;
+        el.fileImportInput.click();
+      });
+      card.querySelector('.btn-clear').addEventListener('click', (e) => {
+        e.stopPropagation();
+        clearSlot(idx);
+      });
+
+      // Drag & Drop video import
+      card.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        card.classList.add('dragover');
+      });
+      card.addEventListener('dragleave', () => card.classList.remove('dragover'));
+      card.addEventListener('drop', (e) => {
+        e.preventDefault();
+        card.classList.remove('dragover');
+        const file = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file && file.type.startsWith('video/')) {
+          importVideoFileToSlot(file, idx);
+        }
+      });
+
+      // Scrubby parameters
+      const pSpeed = card.querySelector('.p-speed');
+      const pMode = card.querySelector('.p-mode');
+      const pHold = card.querySelector('.p-hold');
+      const pNext = card.querySelector('.p-next');
+
+      attachScrubParam(pSpeed, {
+        type: 'number',
+        min: 0.1,
+        max: 4.0,
+        step: 0.05,
+        defaultVal: 1.0,
+        get: () => slot.speed,
+        set: (v) => { slot.speed = v; },
+        format: (v) => `${v.toFixed(2)}x`
+      });
+
+      attachScrubParam(pMode, {
+        type: 'enum',
+        options: PLAY_MODES,
+        defaultVal: 'FWD',
+        get: () => slot.mode,
+        set: (v) => { slot.mode = v; }
+      });
+
+      attachScrubParam(pHold, {
+        type: 'number',
+        min: 0.5,
+        max: 30.5,
+        step: 0.5,
+        defaultVal: 4.0,
+        allowInfinityAbove: true,
+        get: () => slot.holdTime,
+        set: (v) => { slot.holdTime = v; },
+        format: (v) => (isFinite(v) ? `${v.toFixed(1)}s` : '∞ HOLD')
+      });
+
+      attachScrubParam(pNext, {
+        type: 'enum',
+        options: NEXT_RULES,
+        defaultVal: 'NEXT',
+        get: () => slot.nextRule,
+        set: (v) => { slot.nextRule = v; },
+        onUpdate: () => refreshSlotsUI()
+      });
+
+      el.slotsGrid.appendChild(card);
+
+      const thumbCanvas = card.querySelector('.slot-thumb canvas');
+      slotEls.push({
+        card,
+        status: card.querySelector('.slot-status'),
+        thumbEmpty: card.querySelector('.thumb-empty'),
+        thumbCanvas,
+        thumbCtx: thumbCanvas.getContext('2d'),
+        metaFrames: card.querySelector('.meta-frames'),
+        metaNext: card.querySelector('.meta-next'),
+        fillClip: card.querySelector('.fill-clip'),
+        fillHold: card.querySelector('.fill-hold'),
+        pSpeed, pMode, pHold, pNext
+      });
+    });
+  }
+
+  // Master Scrubby Controls
+  attachScrubParam(el.masterScrubCtrl, {
+    type: 'number',
+    min: 0,
+    max: 100,
+    step: 0.5,
+    defaultVal: 0,
+    get: () => state.scrubPos * 100,
+    set: (v) => {
+      state.scrubPos = v / 100;
+      applyManualScrub(state.scrubPos);
+    },
+    format: (v) => `${Math.round(v)}%`
+  });
+
+  attachScrubParam(el.masterSpeedCtrl, {
+    type: 'number',
+    min: 0.1,
+    max: 3.0,
+    step: 0.05,
+    defaultVal: 1.0,
+    get: () => state.masterSpeed,
+    set: (v) => { state.masterSpeed = v; },
+    format: (v) => `${v.toFixed(2)}x`
+  });
+
+  attachScrubParam(el.masterAutoCtrl, {
+    type: 'enum',
+    options: ['AUTO ON', 'HOLD ONE'],
+    defaultVal: 'AUTO ON',
+    get: () => (state.autoAdvance ? 'AUTO ON' : 'HOLD ONE'),
+    set: (v) => { state.autoAdvance = (v === 'AUTO ON'); }
+  });
+
+  // =========================================================
+  // CAMERA & SYNTH SOURCE
+  // =========================================================
+  async function populateCameras() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const cams = devices.filter(d => d.kind === 'videoinput');
+      const prev = el.sourceSelect.value;
+      el.sourceSelect.innerHTML = `<option value="synth">SYNTH VISUALS (Built-in)</option>`;
+      cams.forEach((cam, idx) => {
+        const opt = document.createElement('option');
+        opt.value = cam.deviceId;
+        opt.textContent = cam.label || `Camera ${idx + 1}`;
+        el.sourceSelect.appendChild(opt);
+      });
+      if ([...el.sourceSelect.options].some(o => o.value === prev)) {
+        el.sourceSelect.value = prev;
+      } else if (cams.length > 0 && prev === 'synth' && !state.camStream) {
+        // Auto-try first camera on startup
+        el.sourceSelect.value = cams[0].deviceId;
+      }
+    } catch (_) {}
+  }
+
+  async function startSource(sourceVal) {
+    state.sourceMode = sourceVal;
+    if (state.camStream) {
+      state.camStream.getTracks().forEach(t => t.stop());
+      state.camStream = null;
+      state.camReady = false;
+    }
+
+    if (sourceVal === 'synth') {
+      showToast('Source: Built-in Synth Visuals');
+      return;
+    }
+
+    try {
+      const constraints = {
+        video: sourceVal && sourceVal !== 'default'
+          ? { deviceId: { exact: sourceVal }, width: { ideal: 1280 }, height: { ideal: 720 } }
+          : { width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      };
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      state.camStream = stream;
+      el.camVideo.srcObject = stream;
+      await el.camVideo.play();
+      state.camReady = true;
+      await populateCameras();
+      el.sourceSelect.value = sourceVal;
+      showToast('Camera Ready — Tap SPACE to Record!');
+    } catch (err) {
+      console.warn('Camera unavailable, falling back to Synth Visuals:', err);
+      state.sourceMode = 'synth';
+      el.sourceSelect.value = 'synth';
+      showToast('No camera access — using Synth Visuals');
+    }
+  }
+
+  function renderSynthFrame(timeSec) {
+    const w = synthCanvas.width;
+    const h = synthCanvas.height;
+    synthCtx.fillStyle = 'rgba(7, 9, 16, 0.22)';
+    synthCtx.fillRect(0, 0, w, h);
+
+    // Flowing Lissajous / plasma geometry
+    const cx = w / 2;
+    const cy = h / 2;
+    for (let ring = 0; ring < 5; ring++) {
+      const phase = timeSec * (1.2 + ring * 0.27);
+      const hue = (timeSec * 50 + ring * 58) % 360;
+      synthCtx.strokeStyle = `hsla(${hue}, 95%, 60%, 0.85)`;
+      synthCtx.lineWidth = 2.5;
+      synthCtx.beginPath();
+      for (let a = 0; a <= Math.PI * 2 + 0.1; a += 0.12) {
+        const r = 55 + ring * 26 + Math.sin(a * 3 + phase * 2) * 18;
+        const x = cx + Math.cos(a + phase * 0.5) * r * 1.35 + Math.sin(timeSec + ring) * 35;
+        const y = cy + Math.sin(a + phase * 0.4) * r * 0.85;
+        if (a === 0) synthCtx.moveTo(x, y);
+        else synthCtx.lineTo(x, y);
+      }
+      synthCtx.stroke();
+    }
+
+    // Orbiting marker dot (makes reverse/ping-pong instantly visible)
+    const ox = cx + Math.cos(timeSec * 3.2) * 210;
+    const oy = cy + Math.sin(timeSec * 2.1) * 110;
+    synthCtx.fillStyle = '#ffffff';
+    synthCtx.beginPath();
+    synthCtx.arc(ox, oy, 9, 0, Math.PI * 2);
+    synthCtx.fill();
+
+    // Subtle timecode stamp
+    synthCtx.fillStyle = 'rgba(255,255,255,0.45)';
+    synthCtx.font = 'bold 13px monospace';
+    synthCtx.fillText(`SYNTH ${timeSec.toFixed(2)}s`, 14, h - 14);
+  }
+
+  function grabSourceFrameCanvas() {
+    let srcEl = synthCanvas;
+    let srcW = synthCanvas.width;
+    let srcH = synthCanvas.height;
+
+    if (state.sourceMode !== 'synth' && state.camReady && el.camVideo.videoWidth > 0) {
+      srcEl = el.camVideo;
+      srcW = el.camVideo.videoWidth;
+      srcH = el.camVideo.videoHeight;
+    }
+
+    const targetW = state.captureW;
+    const targetH = Math.max(120, Math.round(targetW * (srcH / srcW)));
+    const c = document.createElement('canvas');
+    c.width = targetW;
+    c.height = targetH;
+    const ctx = c.getContext('2d', { alpha: false });
+    ctx.drawImage(srcEl, 0, 0, targetW, targetH);
+    return c;
+  }
+
+  // =========================================================
+  // RECORDING & INSTANT LOOPING
+  // =========================================================
+  function tapRecordOrStop() {
+    if (state.isRecording) {
+      stopRecordingAndLoop();
+    } else {
+      startRecording(state.armedRecSlot);
+    }
+  }
+
+  function toggleRecordIntoSlot(idx) {
+    if (state.isRecording) {
+      stopRecordingAndLoop();
+      if (state.recSlotIndex !== idx) {
+        startRecording(idx);
+      }
+    } else {
+      startRecording(idx);
+    }
+  }
+
+  function startRecording(slotIdx) {
+    if (state.isResampling) stopResample();
+    const slot = state.slots[slotIdx];
+    freeFrames(slot.frames);
+    slot.cursor = 0;
+    slot.direction = 1;
+    slot.holdElapsed = 0;
+    slot.fps = state.captureFps;
+    slot.thumbDirty = true;
+
+    state.selectedSlot = slotIdx;
+    state.recSlotIndex = slotIdx;
+    state.isRecording = true;
+    state.recStartTime = performance.now();
+    state.lastCaptureTime = 0;
+
+    // Capture first frame immediately so tap-tap never produces 0 frames
+    slot.frames.push(grabSourceFrameCanvas());
+    state.lastCaptureTime = performance.now();
+
+    refreshUIState();
+  }
+
+  function stopRecordingAndLoop() {
+    if (!state.isRecording) return;
+    state.isRecording = false;
+    const idx = state.recSlotIndex;
+    const slot = state.slots[idx];
+    slot.cursor = 0;
+    slot.direction = 1;
+    slot.holdElapsed = 0;
+    slot.thumbDirty = true;
+
+    // Instantly play and loop!
+    if (slot.frames.length > 0) {
+      state.activeSlot = idx;
+      state.selectedSlot = idx;
+      state.isPlaying = true;
+      state.scrubActive = false;
+      state.armedRecSlot = findNextEmptySlot((idx + 1) % 8);
+      showToast(`Looping Slot 0${idx + 1} (${slot.frames.length} frames)`);
+    }
+
+    updateMemoryBadge();
+    refreshUIState();
+  }
+
+  // =========================================================
+  // SCRUBBING & RESAMPLING
+  // =========================================================
+  function applyManualScrub(norm01) {
+    const idx = state.activeSlot >= 0 ? state.activeSlot : state.selectedSlot;
+    const slot = state.slots[idx];
+    if (!slot || slot.frames.length === 0) return;
+
+    if (state.activeSlot !== idx) {
+      state.activeSlot = idx;
+    }
+    state.scrubActive = true;
+    const clamped = Math.max(0, Math.min(0.9999, norm01));
+    slot.cursor = clamped * (slot.frames.length - 1);
+    el.btnScrubMode.classList.add('on-amber');
+    el.scrubTrack.classList.add('is-scrubbing');
+  }
+
+  function toggleScrubMode() {
+    state.scrubActive = !state.scrubActive;
+    el.btnScrubMode.classList.toggle('on-amber', state.scrubActive);
+    el.scrubTrack.classList.toggle('is-scrubbing', state.scrubActive);
+    showToast(state.scrubActive ? 'Scrub Mode ON — drag timeline or joystick' : 'Scrub Mode OFF');
+  }
+
+  function toggleResample() {
+    if (state.isResampling) {
+      stopResample();
+    } else {
+      startResample();
+    }
+  }
+
+  function startResample() {
+    if (state.isRecording) stopRecordingAndLoop();
+    const target = findNextEmptySlot(state.armedRecSlot);
+    state.resampleTargetSlot = target;
+    state.resampleFrames = [];
+    state.isResampling = true;
+    state.resampleStartTime = performance.now();
+    state.lastResampleCapTime = 0;
+    showToast(`Resampling live output → Slot 0${target + 1}`);
+    refreshUIState();
+  }
+
+  function stopResample() {
+    if (!state.isResampling) return;
+    state.isResampling = false;
+    const target = state.resampleTargetSlot;
+    const slot = state.slots[target];
+
+    if (state.resampleFrames.length > 0) {
+      freeFrames(slot.frames);
+      slot.frames = state.resampleFrames;
+      slot.fps = state.captureFps;
+      slot.cursor = 0;
+      slot.direction = 1;
+      slot.holdElapsed = 0;
+      slot.thumbDirty = true;
+
+      state.activeSlot = target;
+      state.selectedSlot = target;
+      state.isPlaying = true;
+      state.scrubActive = false;
+      el.btnScrubMode.classList.remove('on-amber');
+      el.scrubTrack.classList.remove('is-scrubbing');
+      state.armedRecSlot = findNextEmptySlot((target + 1) % 8);
+      showToast(`Saved Resampled Loop to Slot 0${target + 1} (${slot.frames.length}F)`);
+    } else {
+      showToast('Resample cancelled (0 frames)');
+    }
+    state.resampleFrames = [];
+    updateMemoryBadge();
+    refreshUIState();
+  }
+
+  // =========================================================
+  // SLOT NAVIGATION & IMPORT
+  // =========================================================
+  function selectAndTriggerSlot(idx) {
+    state.selectedSlot = idx;
+    const slot = state.slots[idx];
+    if (slot.frames.length > 0) {
+      state.activeSlot = idx;
+      slot.holdElapsed = 0;
+      slot.cursor = slot.mode === 'BWD' ? slot.frames.length - 1 : 0;
+      slot.direction = 1;
+      state.isPlaying = true;
+    } else {
+      state.armedRecSlot = idx;
+    }
+    refreshUIState();
+  }
+
+  function jumpToNextByRule() {
+    const cur = state.activeSlot >= 0 ? state.activeSlot : state.selectedSlot;
+    const nextIdx = resolveNextSlotIndex(cur);
+    if (nextIdx >= 0) {
+      selectAndTriggerSlot(nextIdx);
+    } else {
+      showToast('No recorded slots to play yet');
+    }
+  }
+
+  function clearSlot(idx) {
+    const slot = state.slots[idx];
+    freeFrames(slot.frames);
+    slot.cursor = 0;
+    slot.holdElapsed = 0;
+    slot.thumbDirty = true;
+    if (state.activeSlot === idx) {
+      const next = resolveNextSlotIndex(idx);
+      state.activeSlot = next;
+      if (next === -1) state.isPlaying = false;
+    }
+    state.armedRecSlot = idx;
+    updateMemoryBadge();
+    refreshUIState();
+  }
+
+  async function importVideoFileToSlot(file, idx) {
+    const slot = state.slots[idx];
+    const url = URL.createObjectURL(file);
+    const v = document.createElement('video');
+    v.src = url;
+    v.muted = true;
+    v.playsInline = true;
+
+    try {
+      await new Promise((res, rej) => {
+        v.onloadedmetadata = res;
+        v.onerror = rej;
+      });
+      freeFrames(slot.frames);
+      const fps = state.captureFps;
+      const maxDur = Math.min(v.duration || 5, MAX_FRAMES_PER_SLOT / fps);
+      const step = 1 / fps;
+      const targetW = state.captureW;
+      const targetH = Math.max(120, Math.round(targetW * ((v.videoHeight || 360) / (v.videoWidth || 640))));
+
+      slotEls[idx].status.textContent = 'LOADING...';
+      for (let t = 0; t < maxDur; t += step) {
+        v.currentTime = t;
+        await new Promise(res => { v.onseeked = res; });
+        const c = document.createElement('canvas');
+        c.width = targetW;
+        c.height = targetH;
+        c.getContext('2d', { alpha: false }).drawImage(v, 0, 0, targetW, targetH);
+        slot.frames.push(c);
+      }
+
+      slot.fps = fps;
+      slot.cursor = 0;
+      slot.direction = 1;
+      slot.holdElapsed = 0;
+      slot.thumbDirty = true;
+      state.activeSlot = idx;
+      state.selectedSlot = idx;
+      state.isPlaying = true;
+      state.armedRecSlot = findNextEmptySlot((idx + 1) % 8);
+      showToast(`Imported ${slot.frames.length}F into Slot 0${idx + 1}`);
+    } catch (err) {
+      showToast('Failed to import video file');
+    } finally {
+      URL.revokeObjectURL(url);
+      updateMemoryBadge();
+      refreshUIState();
+    }
+  }
+
+  // =========================================================
+  // VIDEO EXPORT (LIVE PERFORMANCE + SINGLE SLOT)
+  // =========================================================
+  function pickBestVideoMime() {
+    const candidates = [
+      { mime: 'video/mp4;codecs=avc1', ext: 'mp4' },
+      { mime: 'video/mp4', ext: 'mp4' },
+      { mime: 'video/webm;codecs=vp9', ext: 'webm' },
+      { mime: 'video/webm;codecs=vp8', ext: 'webm' },
+      { mime: 'video/webm', ext: 'webm' }
+    ];
+    for (const c of candidates) {
+      if (window.MediaRecorder && MediaRecorder.isTypeSupported(c.mime)) {
+        return c;
+      }
+    }
+    return { mime: '', ext: 'webm' };
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  function toggleLiveExport() {
+    if (state.isExportingLive) {
+      stopLiveExport();
+    } else {
+      startLiveExport();
+    }
+  }
+
+  function startLiveExport() {
+    if (!window.MediaRecorder || !el.previewCanvas.captureStream) {
+      showToast('MediaRecorder not supported in this browser');
+      return;
+    }
+    const { mime, ext } = pickBestVideoMime();
+    const stream = el.previewCanvas.captureStream(30);
+    state.exportChunks = [];
+    try {
+      state.mediaRecorder = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 6000000 } : undefined);
+    } catch {
+      state.mediaRecorder = new MediaRecorder(stream);
+    }
+    state.mediaRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) state.exportChunks.push(e.data);
+    };
+    state.mediaRecorder.onstop = () => {
+      const blob = new Blob(state.exportChunks, { type: mime || 'video/webm' });
+      const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+      downloadBlob(blob, `looparene-live-${ts}.${ext}`);
+      showToast(`Exported video (${(blob.size / (1024 * 1024)).toFixed(2)} MB)`);
+      state.exportChunks = [];
+    };
+    state.mediaRecorder.start(200);
+    state.isExportingLive = true;
+    state.exportStartTime = performance.now();
+    el.btnExportLive.classList.add('exporting');
+    showToast('Live Video Export Recording Started');
+  }
+
+  function stopLiveExport() {
+    if (!state.isExportingLive) return;
+    state.isExportingLive = false;
+    el.btnExportLive.classList.remove('exporting');
+    el.btnExportLive.textContent = '● EXPORT LIVE';
+    if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+      state.mediaRecorder.stop();
+    }
+  }
+
+  async function exportCurrentSlotVideo() {
+    const idx = state.activeSlot >= 0 ? state.activeSlot : state.selectedSlot;
+    const slot = state.slots[idx];
+    if (!slot || slot.frames.length === 0) {
+      showToast('Select a recorded slot to export');
+      return;
+    }
+    if (!window.MediaRecorder) {
+      showToast('MediaRecorder unavailable');
+      return;
+    }
+
+    const { mime, ext } = pickBestVideoMime();
+    const off = document.createElement('canvas');
+    off.width = slot.frames[0].width;
+    off.height = slot.frames[0].height;
+    const octx = off.getContext('2d', { alpha: false });
+    const stream = off.captureStream(30);
+    const chunks = [];
+    const rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 5000000 } : undefined);
+    rec.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+
+    const done = new Promise(res => { rec.onstop = res; });
+    rec.start(100);
+
+    const clipDurSec = Math.max(1.0, Math.min(isFinite(slot.holdTime) ? slot.holdTime : 6, 15));
+    const totalOutFrames = Math.round(clipDurSec * 30);
+    let simCursor = slot.mode === 'BWD' ? slot.frames.length - 1 : 0;
+    let simDir = 1;
+    const len = slot.frames.length;
+
+    el.btnExportSlot.textContent = 'RENDERING...';
+    for (let i = 0; i < totalOutFrames; i++) {
+      const fIdx = Math.max(0, Math.min(len - 1, Math.floor(simCursor)));
+      octx.drawImage(slot.frames[fIdx], 0, 0);
+
+      const step = (slot.speed * state.masterSpeed * slot.fps) / 30;
+      if (len > 1) {
+        if (slot.mode === 'FWD') simCursor = (simCursor + step) % len;
+        else if (slot.mode === 'BWD') simCursor = (simCursor - step + len * 10) % len;
+        else if (slot.mode === 'P-PONG') {
+          simCursor += simDir * step;
+          if (simCursor >= len - 1) { simCursor = len - 1; simDir = -1; }
+          if (simCursor <= 0) { simCursor = 0; simDir = 1; }
+        } else if (slot.mode === 'CHAOS') {
+          if (i % Math.max(1, Math.round(4 / slot.speed)) === 0) simCursor = Math.random() * len;
+        } else {
+          simCursor = (simCursor + step) % len;
+        }
+      }
+      await new Promise(r => setTimeout(r, 33));
+    }
+
+    rec.stop();
+    await done;
+    el.btnExportSlot.textContent = '⬇ EXPORT SLOT';
+    const blob = new Blob(chunks, { type: mime || 'video/webm' });
+    downloadBlob(blob, `looparene-slot0${idx + 1}.${ext}`);
+    showToast(`Exported Slot 0${idx + 1}`);
+  }
+
+  // =========================================================
+  // JOYSTICK (GAMEPAD API)
+  // =========================================================
+  function pollJoystick() {
+    if (!navigator.getGamepads) return;
+    const pads = navigator.getGamepads();
+    let pad = null;
+    if (state.gamepadIndex !== null && pads[state.gamepadIndex]) {
+      pad = pads[state.gamepadIndex];
+    } else {
+      for (const p of pads) {
+        if (p && p.connected) {
+          pad = p;
+          state.gamepadIndex = p.index;
+          break;
+        }
+      }
+    }
+
+    if (!pad) {
+      el.btnJoystick.classList.remove('connected');
+      el.btnJoystick.textContent = '🎮 NO PAD';
+      return;
+    }
+
+    el.btnJoystick.classList.add('connected');
+    el.btnJoystick.textContent = `🎮 ${pad.id.slice(0, 14)}`;
+
+    // Rebinding mode inside modal
+    if (state.rebindingAction) {
+      pad.buttons.forEach((b, i) => {
+        if (b.pressed && !state.prevPadButtons[i]) {
+          state.joyMap[state.rebindingAction] = i;
+          state.rebindingAction = null;
+          renderJoyMapper();
+          showToast(`Mapped to Button ${i}`);
+        }
+      });
+    } else {
+      // Edge-triggered button actions
+      const justPressed = (btnIdx) =>
+        pad.buttons[btnIdx] && pad.buttons[btnIdx].pressed && !state.prevPadButtons[btnIdx];
+
+      if (justPressed(state.joyMap.tapRec)) tapRecordOrStop();
+      if (justPressed(state.joyMap.jumpNext)) jumpToNextByRule();
+      if (justPressed(state.joyMap.resample)) toggleResample();
+      if (justPressed(state.joyMap.playPause)) togglePlayPause();
+      if (justPressed(state.joyMap.prevSlot)) selectAndTriggerSlot((state.selectedSlot + 7) % 8);
+      if (justPressed(state.joyMap.nextSlot)) selectAndTriggerSlot((state.selectedSlot + 1) % 8);
+      if (justPressed(state.joyMap.cycleMode)) cycleActiveSlotMode();
+
+      // Analog Stick X (Axis 0): Live Scrubbing
+      const ax0 = pad.axes[0] || 0;
+      if (Math.abs(ax0) > 0.16) {
+        const norm = (ax0 + 1) / 2;
+        state.scrubPos = norm;
+        applyManualScrub(norm);
+        el.masterScrubCtrl._refreshScrub();
+      }
+
+      // Analog Stick Y right (Axis 3): Live Master Speed
+      if (pad.axes.length > 3) {
+        const ax3 = pad.axes[3] || 0;
+        if (Math.abs(ax3) > 0.2) {
+          state.masterSpeed = Math.max(0.2, Math.min(3.0, Number((1.0 - ax3 * 1.2).toFixed(2))));
+          el.masterSpeedCtrl._refreshScrub();
+        }
+      }
+    }
+
+    state.prevPadButtons = pad.buttons.map(b => b.pressed);
+
+    // Update live modal debugger if open
+    if (el.joyModal.classList.contains('open')) {
+      el.joyStatusText.textContent = `Connected: ${pad.id}`;
+      el.joyLiveBtns.innerHTML = pad.buttons.map((b, i) =>
+        `<span class="joy-btn-ind ${b.pressed ? 'pressed' : ''}">B${i}</span>`
+      ).join('');
+      el.joyLiveAxes.textContent = 'AXES: ' + pad.axes.map((a, i) => `A${i}:${a.toFixed(2)}`).join('  ');
+    }
+  }
+
+  function renderJoyMapper() {
+    const labels = {
+      tapRec: 'Tap Rec / Stop & Loop',
+      jumpNext: 'Jump to Next Slot',
+      resample: 'Resample Scrub Start/Stop',
+      playPause: 'Play / Pause',
+      prevSlot: 'Select Prev Slot',
+      nextSlot: 'Select Next Slot',
+      cycleMode: 'Cycle Play Mode'
+    };
+    el.joyMapperList.innerHTML = '';
+    Object.keys(labels).forEach(key => {
+      const row = document.createElement('div');
+      row.className = 'joy-map-row';
+      const isRebinding = state.rebindingAction === key;
+      row.innerHTML = `
+        <span>${labels[key]}</span>
+        <button data-act="${key}">${isRebinding ? 'PRESS JOY BUTTON...' : `BUTTON ${state.joyMap[key]} (Rebind)`}</button>
+      `;
+      row.querySelector('button').addEventListener('click', () => {
+        state.rebindingAction = key;
+        renderJoyMapper();
+      });
+      el.joyMapperList.appendChild(row);
+    });
+  }
+
+  // =========================================================
+  // RENDERING & MAIN ENGINE LOOP
+  // =========================================================
+  function drawContain(ctx, src, destW, destH) {
+    ctx.fillStyle = '#040508';
+    ctx.fillRect(0, 0, destW, destH);
+    const sw = src.videoWidth || src.width;
+    const sh = src.videoHeight || src.height;
+    if (!sw || !sh) return;
+    const scale = Math.min(destW / sw, destH / sh);
+    const dw = sw * scale;
+    const dh = sh * scale;
+    const dx = (destW - dw) / 2;
+    const dy = (destH - dh) / 2;
+    ctx.drawImage(src, dx, dy, dw, dh);
+  }
+
+  function advanceSlotPlayback(slot, dtSec) {
+    const len = slot.frames.length;
+    if (len <= 1) {
+      slot.cursor = 0;
+      return;
+    }
+
+    const effSpeed = slot.speed * state.masterSpeed;
+    const step = effSpeed * slot.fps * dtSec;
+
+    if (slot.mode === 'FWD') {
+      slot.cursor = (slot.cursor + step) % len;
+    } else if (slot.mode === 'BWD') {
+      slot.cursor -= step;
+      while (slot.cursor < 0) slot.cursor += len;
+    } else if (slot.mode === 'P-PONG') {
+      slot.cursor += slot.direction * step;
+      if (slot.cursor >= len - 1) {
+        slot.cursor = len - 1;
+        slot.direction = -1;
+      } else if (slot.cursor <= 0) {
+        slot.cursor = 0;
+        slot.direction = 1;
+      }
+    } else if (slot.mode === 'STUTTER') {
+      slot.stutterCounter += step;
+      if (slot.stutterCounter >= 5) {
+        slot.stutterCounter = 0;
+        if (Math.random() < 0.35) {
+          slot.stutterBase = Math.floor(Math.random() * len);
+        } else {
+          slot.stutterBase = (slot.stutterBase + 4) % len;
+        }
+      }
+      slot.cursor = (slot.stutterBase + (slot.stutterCounter % 4)) % len;
+    } else if (slot.mode === 'CHAOS') {
+      slot.chaosAccum += dtSec * effSpeed * 12;
+      if (slot.chaosAccum >= 1) {
+        slot.chaosAccum = 0;
+        slot.cursor = Math.floor(Math.random() * len);
+      }
+    }
+  }
+
+  let lastTime = performance.now();
+
+  function tick(now) {
+    const dtSec = Math.min(0.1, (now - lastTime) / 1000);
+    lastTime = now;
+
+    // 1. Update synth generator if active
+    if (state.sourceMode === 'synth') {
+      renderSynthFrame(now / 1000);
+    }
+
+    // 2. Poll Joystick
+    pollJoystick();
+
+    // 3. Handle Recording Capture
+    const capIntervalMs = 1000 / state.captureFps;
+    if (state.isRecording) {
+      const slot = state.slots[state.recSlotIndex];
+      if (now - state.lastCaptureTime >= capIntervalMs) {
+        if (slot.frames.length < MAX_FRAMES_PER_SLOT) {
+          slot.frames.push(grabSourceFrameCanvas());
+          slot.thumbDirty = true;
+          state.lastCaptureTime = now;
+          updateMemoryBadge();
+        } else {
+          showToast('Max slot frame buffer reached — Auto-looping!');
+          stopRecordingAndLoop();
+        }
+      }
+    }
+
+    // 4. Advance Active Slot Playback & Stage Hold Timer
+    const actIdx = state.activeSlot;
+    const actSlot = actIdx >= 0 ? state.slots[actIdx] : null;
+
+    if (!state.isRecording && actSlot && actSlot.frames.length > 0) {
+      if (state.isPlaying && !state.scrubActive) {
+        advanceSlotPlayback(actSlot, dtSec);
+
+        // Stage Hold Countdown
+        if (state.autoAdvance && isFinite(actSlot.holdTime)) {
+          actSlot.holdElapsed += dtSec;
+          if (actSlot.holdElapsed >= actSlot.holdTime) {
+            actSlot.holdElapsed = 0;
+            const nextIdx = resolveNextSlotIndex(actIdx);
+            if (nextIdx >= 0 && nextIdx !== actIdx) {
+              const nextSlot = state.slots[nextIdx];
+              nextSlot.holdElapsed = 0;
+              nextSlot.cursor = nextSlot.mode === 'BWD' ? nextSlot.frames.length - 1 : 0;
+              nextSlot.direction = 1;
+              state.activeSlot = nextIdx;
+              state.selectedSlot = nextIdx;
+              refreshUIState();
+            }
+          }
+        }
+      }
+    }
+
+    // 5. Render Main Preview Canvas
+    const pw = el.previewCanvas.width;
+    const ph = el.previewCanvas.height;
+
+    if (state.isRecording) {
+      const src = (state.sourceMode !== 'synth' && state.camReady) ? el.camVideo : synthCanvas;
+      drawContain(previewCtx, src, pw, ph);
+    } else if (actSlot && actSlot.frames.length > 0) {
+      const fIdx = Math.max(0, Math.min(actSlot.frames.length - 1, Math.floor(actSlot.cursor)));
+      drawContain(previewCtx, actSlot.frames[fIdx], pw, ph);
+
+      // Optional live camera PiP in bottom-right corner if monitor is ON
+      if (state.camMonitor && (state.camReady || state.sourceMode === 'synth')) {
+        const src = (state.sourceMode !== 'synth' && state.camReady) ? el.camVideo : synthCanvas;
+        const pipW = 160, pipH = 90;
+        const px = pw - pipW - 12, py = ph - pipH - 12;
+        previewCtx.fillStyle = 'rgba(0,0,0,0.75)';
+        previewCtx.fillRect(px - 2, py - 2, pipW + 4, pipH + 4);
+        previewCtx.drawImage(src, px, py, pipW, pipH);
+        previewCtx.strokeStyle = 'rgba(255,255,255,0.35)';
+        previewCtx.lineWidth = 1.5;
+        previewCtx.strokeRect(px, py, pipW, pipH);
+      }
+    } else if (state.camMonitor) {
+      const src = (state.sourceMode !== 'synth' && state.camReady) ? el.camVideo : synthCanvas;
+      drawContain(previewCtx, src, pw, ph);
+    } else {
+      previewCtx.fillStyle = '#040508';
+      previewCtx.fillRect(0, 0, pw, ph);
+    }
+
+    // 6. Resample Live Canvas Output if Resampling
+    if (state.isResampling && now - state.lastResampleCapTime >= capIntervalMs) {
+      if (state.resampleFrames.length < MAX_FRAMES_PER_SLOT) {
+        const rc = document.createElement('canvas');
+        rc.width = state.captureW;
+        rc.height = state.captureH;
+        rc.getContext('2d', { alpha: false }).drawImage(el.previewCanvas, 0, 0, rc.width, rc.height);
+        state.resampleFrames.push(rc);
+        state.lastResampleCapTime = now;
+      } else {
+        stopResample();
+      }
+    }
+
+    // 7. Update Live Visual Feedback Meters & Thumbnails
+    updateLiveMeters(now);
+
+    requestAnimationFrame(tick);
+  }
+
+  function updateLiveMeters(now) {
+    // Export live timer
+    if (state.isExportingLive) {
+      const sec = ((now - state.exportStartTime) / 1000).toFixed(1);
+      el.btnExportLive.textContent = `■ STOP EXP (${sec}s)`;
+    }
+
+    if (state.isRecording) {
+      const slot = state.slots[state.recSlotIndex];
+      const recSec = ((now - state.recStartTime) / 1000).toFixed(1);
+      const pct = Math.min(100, (slot.frames.length / MAX_FRAMES_PER_SLOT) * 100);
+      el.hudState.className = 'hud-chip rec';
+      el.hudState.textContent = `● REC SLOT 0${state.recSlotIndex + 1} · ${recSec}s`;
+      el.clipMeterLabel.textContent = 'REC BUFFER';
+      el.clipMeterReadout.textContent = `${slot.frames.length} / ${MAX_FRAMES_PER_SLOT}F`;
+      el.scrubFill.style.width = `${pct}%`;
+      el.scrubPlayhead.style.left = `${pct}%`;
+
+      el.holdMeterLabel.textContent = 'REC TIME';
+      el.holdFill.className = 'hold-fill rec-fill';
+      el.holdFill.style.width = `${(parseFloat(recSec) % 10) * 10}%`;
+      el.holdMeterReadout.textContent = `${recSec}s`;
+
+      const se = slotEls[state.recSlotIndex];
+      se.fillClip.style.width = `${pct}%`;
+      se.metaFrames.textContent = `${slot.frames.length}F · ${recSec}s`;
+    } else if (state.activeSlot >= 0 && state.slots[state.activeSlot].frames.length > 0) {
+      const idx = state.activeSlot;
+      const slot = state.slots[idx];
+      const len = slot.frames.length;
+      const curF = Math.min(len, Math.floor(slot.cursor) + 1);
+      const clipPct = len > 1 ? (slot.cursor / (len - 1)) * 100 : 100;
+
+      if (state.isResampling) {
+        const rsSec = ((now - state.resampleStartTime) / 1000).toFixed(1);
+        el.hudState.className = 'hud-chip resample';
+        el.hudState.textContent = `◉ RESAMPLING → SLOT 0${state.resampleTargetSlot + 1} (${rsSec}s · ${state.resampleFrames.length}F)`;
+      } else {
+        el.hudState.className = 'hud-chip play';
+        el.hudState.textContent = `${state.scrubActive ? '⌖ SCRUBBING' : (state.isPlaying ? '▶ LOOPING' : '⏸ PAUSED')} · SLOT 0${idx + 1}`;
+      }
+
+      el.hudSlotInfo.style.display = 'inline-flex';
+      el.hudSlotInfo.textContent = `${slot.mode} · ${(slot.speed * state.masterSpeed).toFixed(2)}x`;
+
+      el.clipMeterLabel.textContent = state.scrubActive ? 'SCRUB POS' : 'CLIP PLAYHEAD';
+      el.clipMeterReadout.textContent = `${curF} / ${len}F`;
+      el.scrubFill.style.width = `${clipPct}%`;
+      el.scrubPlayhead.style.left = `${clipPct}%`;
+
+      if (isFinite(slot.holdTime) && state.autoAdvance) {
+        const holdPct = Math.min(100, (slot.holdElapsed / slot.holdTime) * 100);
+        const nextIdx = resolveNextSlotIndex(idx);
+        el.holdMeterLabel.textContent = nextIdx >= 0 && nextIdx !== idx ? `NEXT → 0${nextIdx + 1}` : 'STAGE HOLD';
+        el.holdFill.className = 'hold-fill';
+        el.holdFill.style.width = `${holdPct}%`;
+        el.holdMeterReadout.textContent = `${slot.holdElapsed.toFixed(1)}s / ${slot.holdTime.toFixed(1)}s`;
+        slotEls[idx].fillHold.style.width = `${holdPct}%`;
+      } else {
+        el.holdMeterLabel.textContent = 'STAGE HOLD';
+        el.holdFill.className = 'hold-fill';
+        el.holdFill.style.width = '100%';
+        el.holdMeterReadout.textContent = '∞ HOLD';
+        slotEls[idx].fillHold.style.width = '100%';
+      }
+
+      slotEls[idx].fillClip.style.width = `${clipPct}%`;
+    } else {
+      el.hudState.className = state.isResampling ? 'hud-chip resample' : 'hud-chip';
+      el.hudState.textContent = state.isResampling
+        ? `◉ RESAMPLING (${state.resampleFrames.length}F)`
+        : 'READY · TAP SPACE TO RECORD SLOT 01';
+      el.hudSlotInfo.style.display = 'none';
+      el.clipMeterLabel.textContent = 'CLIP SCRUB';
+      el.clipMeterReadout.textContent = '0 / 0F';
+      el.scrubFill.style.width = '0%';
+      el.scrubPlayhead.style.left = '0%';
+      el.holdMeterLabel.textContent = 'STAGE TIMER';
+      el.holdFill.style.width = '0%';
+      el.holdMeterReadout.textContent = '-- / --';
+    }
+
+    // Update dirty thumbnails
+    state.slots.forEach((slot, i) => {
+      if (slot.thumbDirty) {
+        slot.thumbDirty = false;
+        const se = slotEls[i];
+        if (slot.frames.length > 0) {
+          se.thumbEmpty.style.display = 'none';
+          se.thumbCanvas.style.display = 'block';
+          const midFrame = slot.frames[Math.floor(slot.frames.length / 2)] || slot.frames[0];
+          se.thumbCtx.drawImage(midFrame, 0, 0, 64, 36);
+        } else {
+          se.thumbEmpty.style.display = 'block';
+          se.thumbCanvas.style.display = 'none';
+        }
+      }
+    });
+  }
+
+  function refreshSlotsUI() {
+    state.slots.forEach((slot, idx) => {
+      const se = slotEls[idx];
+      const isRec = state.isRecording && state.recSlotIndex === idx;
+      const isPlay = !state.isRecording && state.activeSlot === idx && slot.frames.length > 0;
+      const isArmed = !state.isRecording && state.armedRecSlot === idx;
+      const isSel = state.selectedSlot === idx;
+
+      se.card.classList.toggle('recording', isRec);
+      se.card.classList.toggle('playing', isPlay);
+      se.card.classList.toggle('armed', isArmed && !isPlay && !isRec);
+      se.card.classList.toggle('selected', isSel);
+
+      if (isRec) se.status.textContent = '● REC';
+      else if (isPlay) se.status.textContent = state.isPlaying ? '▶ PLAYING' : '⏸ PAUSED';
+      else if (slot.frames.length > 0) se.status.textContent = isArmed ? 'READY (ARMED)' : 'READY';
+      else se.status.textContent = isArmed ? 'ARMED NEXT' : 'EMPTY';
+
+      const dur = (slot.frames.length / (slot.fps || 24)).toFixed(1);
+      se.metaFrames.textContent = `${slot.frames.length}F · ${dur}s`;
+
+      const targetNext = resolveNextSlotIndex(idx);
+      se.metaNext.textContent = targetNext >= 0 ? `→ 0${targetNext + 1}` : '→ --';
+
+      if (!isPlay && !isRec) {
+        se.fillClip.style.width = slot.frames.length > 0 ? '100%' : '0%';
+        se.fillHold.style.width = '0%';
+      }
+
+      se.pSpeed._refreshScrub();
+      se.pMode._refreshScrub();
+      se.pHold._refreshScrub();
+      se.pNext._refreshScrub();
+    });
+  }
+
+  function refreshUIState() {
+    el.brandLed.classList.toggle('recording', state.isRecording);
+    el.brandLed.classList.toggle('resampling', state.isResampling);
+
+    el.previewWrap.classList.toggle('is-recording', state.isRecording);
+    el.previewWrap.classList.toggle('is-resampling', state.isResampling);
+    el.previewWrap.classList.toggle('is-playing', !state.isRecording && state.activeSlot >= 0);
+
+    el.btnTapRec.classList.toggle('active', state.isRecording);
+    el.recMainText.textContent = state.isRecording ? '■ TAP TO LOOP' : '● TAP TO REC';
+    el.recSubText.textContent = state.isRecording
+      ? `RECORDING SLOT 0${state.recSlotIndex + 1}`
+      : `TARGET → SLOT 0${state.armedRecSlot + 1}`;
+
+    el.playPauseIcon.textContent = state.isPlaying ? '⏸ PAUSE' : '▶ PLAY';
+    el.btnPlayPause.classList.toggle('on-cyan', state.isPlaying);
+
+    el.btnResample.classList.toggle('resampling', state.isResampling);
+    el.resampleText.textContent = state.isResampling ? '■ SAVE SCRUB' : '◉ RESAMPLE';
+
+    el.btnCamMonitor.textContent = `CAM MON: ${state.camMonitor ? 'ON' : 'OFF'}`;
+
+    refreshSlotsUI();
+  }
+
+  // =========================================================
+  // TRANSPORT & INTERACTION BINDINGS
+  // =========================================================
+  function togglePlayPause() {
+    if (state.activeSlot === -1) {
+      const pop = getPopulatedIndices();
+      if (pop.length > 0) state.activeSlot = pop[0];
+    }
+    state.isPlaying = !state.isPlaying;
+    if (state.isPlaying) {
+      state.scrubActive = false;
+      el.btnScrubMode.classList.remove('on-amber');
+      el.scrubTrack.classList.remove('is-scrubbing');
+    }
+    refreshUIState();
+  }
+
+  function cycleActiveSlotMode() {
+    const idx = state.activeSlot >= 0 ? state.activeSlot : state.selectedSlot;
+    const slot = state.slots[idx];
+    const nextIdx = (PLAY_MODES.indexOf(slot.mode) + 1) % PLAY_MODES.length;
+    slot.mode = PLAY_MODES[nextIdx];
+    refreshSlotsUI();
+    showToast(`Slot 0${idx + 1} Mode: ${slot.mode}`);
+  }
+
+  function cycleActiveNextRule() {
+    const idx = state.activeSlot >= 0 ? state.activeSlot : state.selectedSlot;
+    const slot = state.slots[idx];
+    const nextIdx = (NEXT_RULES.indexOf(slot.nextRule) + 1) % NEXT_RULES.length;
+    slot.nextRule = NEXT_RULES[nextIdx];
+    refreshSlotsUI();
+    showToast(`Slot 0${idx + 1} Next Rule: ${slot.nextRule}`);
+  }
+
+  // Timeline Scrub Track Pointer Drag
+  function scrubFromTrackEvent(e) {
+    const rect = el.scrubTrack.getBoundingClientRect();
+    const norm = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    state.scrubPos = norm;
+    applyManualScrub(norm);
+    el.masterScrubCtrl._refreshScrub();
+  }
+
+  el.scrubTrack.addEventListener('pointerdown', (e) => {
+    el.scrubTrack.setPointerCapture(e.pointerId);
+    scrubFromTrackEvent(e);
+  });
+  el.scrubTrack.addEventListener('pointermove', (e) => {
+    if (el.scrubTrack.hasPointerCapture(e.pointerId)) {
+      scrubFromTrackEvent(e);
+    }
+  });
+  el.scrubTrack.addEventListener('pointerup', (e) => {
+    if (el.scrubTrack.hasPointerCapture(e.pointerId)) {
+      el.scrubTrack.releasePointerCapture(e.pointerId);
+    }
+  });
+
+  // Buttons
+  el.btnTapRec.addEventListener('click', tapRecordOrStop);
+  el.btnPlayPause.addEventListener('click', togglePlayPause);
+  el.btnJumpNext.addEventListener('click', jumpToNextByRule);
+  el.btnScrubMode.addEventListener('click', toggleScrubMode);
+  el.btnResample.addEventListener('click', toggleResample);
+  el.btnExportLive.addEventListener('click', toggleLiveExport);
+  el.btnExportSlot.addEventListener('click', exportCurrentSlotVideo);
+
+  el.btnCamMonitor.addEventListener('click', () => {
+    state.camMonitor = !state.camMonitor;
+    refreshUIState();
+  });
+
+  el.btnFullscreen.addEventListener('click', () => {
+    if (!document.fullscreenElement) {
+      el.previewWrap.requestFullscreen?.();
+    } else {
+      document.exitFullscreen?.();
+    }
+  });
+
+  el.sourceSelect.addEventListener('change', (e) => startSource(e.target.value));
+
+  el.resSelect.addEventListener('change', (e) => {
+    const [wh, fps] = e.target.value.split('@');
+    const [w, h] = wh.split('x').map(Number);
+    state.captureW = w;
+    state.captureH = h;
+    state.captureFps = Number(fps);
+    showToast(`Capture: ${w}×${h} @ ${fps}fps`);
+  });
+
+  el.fileImportInput.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (file) importVideoFileToSlot(file, importTargetSlot);
+    e.target.value = '';
+  });
+
+  // Modals
+  window.closeModals = function() {
+    el.guideModal.classList.remove('open');
+    el.joyModal.classList.remove('open');
+    state.rebindingAction = null;
+  };
+  el.btnGuide.addEventListener('click', () => el.guideModal.classList.add('open'));
+  el.btnJoystick.addEventListener('click', () => {
+    renderJoyMapper();
+    el.joyModal.classList.add('open');
+  });
+  [el.guideModal, el.joyModal].forEach(m => {
+    m.addEventListener('click', (e) => { if (e.target === m) window.closeModals(); });
+  });
+
+  // =========================================================
+  // KEYBOARD SHORTCUTS
+  // =========================================================
+  window.addEventListener('keydown', (e) => {
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+
+    if (e.key === 'Escape') { window.closeModals(); return; }
+
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (!e.repeat) tapRecordOrStop();
+      return;
+    }
+
+    // 1..8 slot keys
+    if (e.key >= '1' && e.key <= '8') {
+      const idx = Number(e.key) - 1;
+      if (e.shiftKey) toggleRecordIntoSlot(idx);
+      else selectAndTriggerSlot(idx);
+      return;
+    }
+
+    const k = e.key.toLowerCase();
+    if (k === 'r') toggleRecordIntoSlot(state.selectedSlot);
+    else if (k === 'p') togglePlayPause();
+    else if (k === 'n') jumpToNextByRule();
+    else if (k === 's') toggleScrubMode();
+    else if (k === 'x') toggleResample();
+    else if (k === 'm') cycleActiveSlotMode();
+    else if (k === 't') cycleActiveNextRule();
+    else if (k === 'c') { state.camMonitor = !state.camMonitor; refreshUIState(); }
+    else if (k === 'e') toggleLiveExport();
+    else if (k === 'f') el.btnFullscreen.click();
+    else if (k === '?' || k === 'h') {
+      if (el.guideModal.classList.contains('open')) window.closeModals();
+      else el.guideModal.classList.add('open');
+    }
+    else if (e.key === 'Delete' || e.key === 'Backspace') {
+      clearSlot(state.selectedSlot);
+    }
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const idx = state.activeSlot >= 0 ? state.activeSlot : state.selectedSlot;
+      const slot = state.slots[idx];
+      const delta = e.key === 'ArrowRight' ? 0.1 : -0.1;
+      slot.speed = Math.max(0.1, Math.min(4.0, Number((slot.speed + delta).toFixed(2))));
+      refreshSlotsUI();
+    }
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      const idx = state.activeSlot >= 0 ? state.activeSlot : state.selectedSlot;
+      const slot = state.slots[idx];
+      if (!isFinite(slot.holdTime)) slot.holdTime = 30;
+      const delta = e.key === 'ArrowUp' ? 0.5 : -0.5;
+      slot.holdTime = Math.max(0.5, Math.min(30, Number((slot.holdTime + delta).toFixed(1))));
+      refreshSlotsUI();
+    }
+  });
+
+  window.addEventListener('gamepadconnected', (e) => {
+    state.gamepadIndex = e.gamepad.index;
+    showToast(`Joystick Connected: ${e.gamepad.id.slice(0, 24)}`);
+  });
+
+  // =========================================================
+  // INIT
+  // =========================================================
+  async function init() {
+    buildSlotsUI();
+    refreshUIState();
+    await populateCameras();
+    // Try opening camera automatically if present, otherwise synth visuals run seamlessly
+    const firstOpt = el.sourceSelect.value;
+    await startSource(firstOpt);
+    requestAnimationFrame(tick);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

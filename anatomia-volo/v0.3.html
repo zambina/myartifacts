@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Anatomia in Volo v0.3</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Serif:ital,wght@1,400;1,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0c0e12; --panel:#13161c; --panel2:#191d25; --line:#262b35; --ink:#d9dde4; --dim:#8a93a3; --faint:#5a6271;
+  --acc:#ff6a3d; --acc2:#3dd6c6; --key:#ffc94a;
+  --sans:'IBM Plex Sans Condensed',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace; --serif:'IBM Plex Serif',Georgia,serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:13px/1.35 var(--sans);overflow:hidden;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:4px 9px;cursor:pointer}
+button:hover{border-color:#3a4150;background:#1f242e}
+button.on{background:var(--acc);border-color:var(--acc);color:#140804;font-weight:600}
+button.ghost{background:transparent}
+button.warn{background:#5a1d1d;border-color:#a33}
+input[type=text],input[type=search]{font:inherit;color:var(--ink);background:#0f1217;border:1px solid var(--line);border-radius:4px;padding:5px 8px;width:100%;outline:none}
+input:focus{border-color:var(--acc2)}
+#app{display:grid;grid-template-rows:42px 1fr 128px;grid-template-columns:272px 1fr 272px;height:100vh}
+header{grid-column:1/4;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--line);background:linear-gradient(#14171d,#101318)}
+.logo{font:700 17px/1 var(--sans);letter-spacing:.01em;white-space:nowrap}
+.logo i{font:italic 400 17px var(--serif);color:var(--acc)}
+.logo .ver{font:500 11px var(--mono);color:var(--dim);margin-left:6px;vertical-align:2px}
+#bGuide{width:22px;height:22px;padding:0;border-radius:50%;font:600 12px var(--mono);margin-right:10px}
+header .sp{flex:1}
+#status{font:11px var(--mono);color:var(--dim);margin-right:8px;white-space:nowrap}
+aside{background:var(--panel);overflow-y:auto;overflow-x:hidden}
+#left{border-right:1px solid var(--line)}
+#right{border-left:1px solid var(--line)}
+section{padding:10px 12px;border-bottom:1px solid var(--line)}
+h3{margin:0 0 8px;font:600 10.5px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);display:flex;align-items:center;gap:6px}
+h3 .k{margin-left:auto}
+.k{font:10px var(--mono);color:var(--faint);border:1px solid var(--line);border-radius:3px;padding:0 4px}
+#view{position:relative;overflow:hidden;background:var(--bg);cursor:grab}
+#view canvas{display:block;width:100%;height:100%}
+#view.pan{cursor:move}#view.fly{cursor:crosshair}#view.zoom{cursor:zoom-in}
+#hud{position:absolute;left:10px;bottom:8px;font:11px var(--mono);color:var(--dim);pointer-events:none;text-shadow:0 1px 2px #000}
+#hud b{color:var(--ink);font-weight:500}
+#mode{position:absolute;right:10px;top:10px;font:600 10.5px var(--sans);letter-spacing:.14em;padding:3px 8px;border-radius:3px;background:#0009;color:var(--dim);pointer-events:none}
+#mode.fly{color:#140804;background:var(--acc2)}
+#toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#000c;border:1px solid var(--line);padding:6px 12px;border-radius:4px;font-size:12px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;z-index:6}
+#toast.show{opacity:1}
+/* HUD del pezzo */
+#marq{position:absolute;border:1px dashed var(--acc2);background:#3dd6c614;pointer-events:none;display:none;z-index:3}
+#marq.sub{border-color:#ff6a6a;background:#ff6a6a14}
+#vtools{position:absolute;left:10px;top:10px;display:flex;gap:4px;z-index:3}
+#vtools button{background:#0009;padding:3px 9px;font-size:12px}
+#vtools button.on{background:var(--acc2);border-color:var(--acc2);color:#081412}
+#view.box{cursor:crosshair}#view.pickc{cursor:cell}
+#vprog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:16px 0 6px}
+#vprog div{height:100%;width:0;background:var(--acc)}
+.vrow{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0 2px;align-items:center}
+.vrow span{font-size:12px;color:var(--dim);width:92px}
+#phud{position:absolute;z-index:4;width:214px;background:#0b0d11e8;border:1px solid #333a47;border-radius:6px;padding:8px 10px 6px;box-shadow:0 8px 24px #000a;display:none;backdrop-filter:blur(4px)}
+#phud .t{font:600 13px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:16px}
+#phud .s{font:10.5px var(--mono);color:var(--faint);margin-bottom:4px}
+#phud .x{position:absolute;right:6px;top:4px;border:0;background:none;color:var(--faint);padding:0 4px}
+#phud .row button{padding:2px 7px;font-size:12px}
+#phLook{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0 2px}
+#phLook button,.lk button{padding:1px 6px;font-size:11px}
+.rlab{font-size:11px;color:var(--faint);margin-top:6px}
+#phud:before{content:"";position:absolute;left:-26px;top:16px;width:26px;border-top:1px dashed #ff6a3d88}
+/* fields */
+.f{display:grid;grid-template-columns:1fr 74px;align-items:center;gap:6px;margin:3px 0}
+.f label{cursor:ew-resize;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 0;border-bottom:1px dotted transparent;touch-action:none}
+.f label:hover{color:var(--ink);border-bottom-color:var(--faint)}
+.f label.drag{color:var(--acc)}
+.f input{font:12px var(--mono);text-align:right;padding:3px 6px;background:#0f1217;border:1px solid var(--line);color:var(--ink);border-radius:3px;width:100%;outline:none}
+.row{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:5px 0}
+.row button{padding:3px 8px}
+/* layers */
+.ly{display:grid;grid-template-columns:12px 1fr 54px;align-items:center;gap:7px;padding:2px 0}
+.ly .sw{width:12px;height:12px;border-radius:2px;cursor:pointer;border:1px solid #0006}
+.ly .nm{cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ly.off .nm{color:var(--faint);text-decoration:line-through}
+.ly.off .sw{opacity:.25}
+.ly .op{font:11px var(--mono);color:var(--dim);text-align:right;cursor:ew-resize;padding:1px 3px;border-radius:3px;touch-action:none}
+.ly .op:hover{background:#ffffff10;color:var(--ink)}
+.ly .cnt{color:var(--faint);font:10px var(--mono);margin-left:4px}
+/* search */
+#results{max-height:210px;overflow-y:auto;margin-top:6px}
+.res{padding:3px 6px;border-radius:3px;cursor:pointer;display:flex;gap:6px;align-items:baseline}
+.res:hover,.res.hi{background:#ffffff0e}
+.res .s{font:10px var(--mono);color:var(--faint);margin-left:auto;white-space:nowrap}
+.res.grp{color:var(--acc2)}
+#sel .name{font:600 15px var(--sans);margin-bottom:3px}
+#sel .meta{font:11px var(--mono);color:var(--dim);margin-bottom:6px}
+.chip{display:inline-block;font-size:11px;padding:1px 7px;border:1px solid var(--line);border-radius:10px;margin:0 3px 4px 0;cursor:pointer;color:var(--dim)}
+.chip:hover{color:var(--acc2);border-color:var(--acc2)}
+.chip.on{color:#140804;background:var(--acc2);border-color:var(--acc2)}
+.empty{color:var(--faint);font-style:italic}
+/* libreria */
+#lib{max-height:190px;overflow-y:auto;margin:4px -4px 0}
+.li{display:flex;align-items:baseline;gap:6px;padding:4px 6px;border-radius:4px;cursor:pointer}
+.li:hover{background:#ffffff0c}
+.li .n{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li .d{font:10px var(--mono);color:var(--faint)}
+.li .st{color:var(--key);font-size:11px;width:10px}
+.li .del{border:0;background:none;color:var(--faint);padding:0 3px}
+.li .del.arm{color:#ff6a6a}
+.li.cur{background:#ff6a3d22}
+/* timeline */
+footer{grid-column:1/4;border-top:1px solid var(--line);background:var(--panel);display:grid;grid-template-rows:34px 1fr;min-height:0;overflow:hidden}
+#tlw{position:relative;min-height:0}
+#tlbar{display:flex;align-items:center;gap:8px;padding:0 12px}
+#tlbar .f{grid-template-columns:auto 64px;margin:0}
+#time{font:500 13px var(--mono);min-width:96px}
+#tl{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer;touch-action:none}
+#bPlay{width:34px;font-size:14px;padding:2px 0}
+.ease button{padding:2px 6px;font-size:11.5px}
+/* overlays */
+.ov{position:fixed;inset:0;background:#05060899;backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;z-index:50}
+.ov.show{display:flex}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;max-width:780px;max-height:86vh;overflow:auto;padding:26px 32px;box-shadow:0 20px 60px #000a;user-select:text}
+.card h1{font:700 30px/1.05 var(--sans);margin:0 0 4px}
+.card h1 i{font:italic 400 30px var(--serif);color:var(--acc)}
+.card h2{font:600 11px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--acc2);margin:20px 0 6px}
+.card p,.card li{color:#c3c9d3;font-size:14px;line-height:1.5}
+.card .lede{font:italic 16px/1.45 var(--serif);color:var(--dim)}
+.card ul{padding-left:18px;margin:6px 0}
+.card .close{float:right}
+kbd{font:11px var(--mono);border:1px solid #3a4150;border-bottom-width:2px;border-radius:3px;padding:0 5px;background:#0f1217;color:var(--ink)}
+.kgrid{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:5px 14px;font-size:13px}
+.kgrid div:nth-child(odd){text-align:right;white-space:nowrap}
+#load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#161a22 0%,var(--bg) 70%);z-index:5}
+#load .card{max-width:520px;text-align:left}
+#bar{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin:14px 0 6px;display:none}
+#bar div{height:100%;width:0;background:var(--acc);transition:width .2s}
+#tip{position:fixed;z-index:100;max-width:290px;background:#0a0c0f;border:1px solid #333a47;border-radius:5px;padding:7px 10px;font-size:12px;line-height:1.4;color:#cfd5de;pointer-events:none;opacity:0;transition:opacity .12s;box-shadow:0 6px 18px #000b}
+#tip.show{opacity:1}
+#tip b{color:var(--ink)}
+#tip .tk{display:block;margin-top:4px;color:var(--key);font:11px var(--mono)}
+::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:#2a303b;border-radius:4px}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","mp4-muxer":"https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.mjs","webm-muxer":"https://cdn.jsdelivr.net/npm/webm-muxer@5.1.4/build/webm-muxer.mjs"}}</script>
+</head>
+<body>
+<div id="app">
+<header>
+  <div class="logo">Anatomia <i>in</i> Volo<span class="ver">v0.3</span></div>
+  <button id="bGuide" data-tip="<b>Guida</b> Rivedi l'introduzione: cosa fa ogni cosa, senza laurea in medicina." data-k="F1">?</button>
+  <button id="bFolder" data-tip="<b>Apri cartella modelli</b> Scegli la cartella <i>modelli</i> (o <i>anatomia-volo</i>) con l'indice e i 41 blocchi.">Cartella modelli…</button>
+  <div class="sp"></div>
+  <span id="status">nessun corpo caricato</span>
+  <button id="bOpen" data-tip="<b>Apri volo</b> Ricarica un volo salvato (.json)." data-k="⌘O">Apri volo</button>
+  <button id="bSave" data-tip="<b>Salva volo</b> Scarica il volo come file .json." data-k="⌘S">Salva volo</button>
+  <button id="bVideo" data-tip="<b>Esporta video</b> Renderizza il volo fotogramma per fotogramma in MP4 (o WebM), alla risoluzione che scegli. Niente scatti, anche se il computer arranca." data-k="⌘E">Video…</button>
+  <button id="bShot" data-tip="<b>Foto</b> Salva un PNG della vista attuale." data-k="P">Foto</button>
+  <button id="bKeys" data-tip="<b>Scorciatoie</b> Il bigino dei tasti." data-k="?">⌨</button>
+</header>
+
+<aside id="left">
+  <section>
+    <h3>Cerca <span class="k">/</span></h3>
+    <input id="q" type="search" placeholder="in inglese: stomach, aorta, femur…" data-tip="<b>Cerca</b> Nomi anatomici in inglese/latino (es. <i>Oesophagus</i>, <i>Femur</i>, <i>Aorta</i>). Le righe azzurre sono gruppi (<i>Heart</i>, <i>Lungs</i>, <i>Left hand</i>…): un clic seleziona tutto il gruppo. Shift = aggiungi." data-k="/">
+    <div id="results"></div>
+  </section>
+  <section>
+    <h3>Strati <span class="k" data-tip="Clic sul nome: acceso/spento. Alt+clic: solo quello. Trascina la percentuale: opacità dello strato.">?</span></h3>
+    <div id="fMaster"></div>
+    <div id="layers"></div>
+    <div class="row">
+      <button id="bAll20" data-tip="<b>Tutto al 20%</b> Ogni strato acceso al 20%: il corpo di vetro da cui si parte.">Tutto 20%</button>
+      <button id="bAllOn" data-tip="<b>Tutto pieno</b> Ogni strato acceso al 100%.">Tutto 100%</button>
+      <button id="bReveal" data-tip="<b>Mostra nascosti</b> Fa ricomparire i pezzi nascosti uno a uno." data-k="⌥H">Mostra nascosti</button>
+    </div>
+  </section>
+  <section>
+    <h3>Selezione <span class="k">Esc</span></h3>
+    <div id="sel"><div class="empty">Clicca un pezzo del corpo. Shift+clic per aggiungerne altri.</div></div>
+  </section>
+</aside>
+
+<div id="view">
+  <div id="mode">ORBITA</div>
+  <div id="vtools">
+    <button id="bBox" data-tip="<b>Selezione a rettangolo</b> Trascina un riquadro: prende tutti i pezzi visibili dentro. Shift = aggiungi, Alt al rilascio = togli. Senza attivarlo: ⌘+trascina." data-k="B">▭ Rettangolo</button>
+    <button id="bPickC" data-tip="<b>Centro dell’esplosione radiale</b> Il prossimo clic sul corpo fissa il centro da cui esplode tutto." data-k="C">⊙ Centro</button>
+  </div>
+  <div id="marq"></div>
+  <div id="hud"></div>
+  <div id="toast"></div>
+  <div id="phud">
+    <button class="x" data-tip="Deseleziona" data-k="Esc">×</button>
+    <div class="t" id="phT"></div><div class="s" id="phS"></div>
+    <div id="phF"></div>
+    <div id="phLook"></div>
+    <div class="row">
+      <button id="phTable" data-tip="<b>Sul tavolo</b> Estrae la selezione e la posa sul tavolo di sezione, di fianco al corpo." data-k="T">Sul tavolo</button>
+      <button id="phBack" data-tip="<b>Rimetti</b> Riporta la selezione al suo posto nel corpo." data-k="R">Rimetti</button>
+      <button id="phHide" data-tip="<b>Nascondi</b>" data-k="H">Nascondi</button>
+    </div>
+  </div>
+  <div id="load">
+    <div class="card">
+      <h1>Anatomia <i>in</i> Volo</h1>
+      <p class="lede">Un corpo umano di 5.208 pezzi, una camera, un tavolo di sezione, e nessuna responsabilità medica.</p>
+      <p>Per cominciare indica la cartella <b>modelli</b> che sta accanto a questo file (in <code>~/claude/anatomia-volo/</code>). Chrome chiede il permesso una volta e poi se la ricorda.</p>
+      <div class="row">
+        <button id="bPick" class="on" data-tip="Apre il selettore di cartelle di Chrome.">Scegli la cartella modelli…</button>
+        <button id="bReopen" style="display:none" data-tip="Riapre la cartella usata l'ultima volta.">Riapri l'ultima</button>
+        <label style="cursor:pointer;color:var(--dim);font-size:12px" data-tip="Piano B: scegli tutti i file della cartella.">o file singoli <input id="fPick" type="file" multiple webkitdirectory style="display:none"></label>
+      </div>
+      <div id="bar"><div></div></div>
+      <div id="loadMsg" style="font:11px var(--mono);color:var(--dim)"></div>
+    </div>
+  </div>
+</div>
+
+<aside id="right">
+  <section>
+    <h3>Esplosione e tavolo</h3>
+    <div id="fExpl"></div>
+    <div class="row">
+      <button id="bTable" data-tip="<b>Sul tavolo</b> La selezione esce dal corpo e si posa sul tavolo di sezione, in fila con gli altri pezzi già tolti." data-k="T">Selezione → tavolo</button>
+      <button id="bBack" data-tip="<b>Rimetti</b> La selezione torna nel corpo." data-k="R">Rimetti</button>
+      <button id="bClear" data-tip="<b>Svuota tavolo</b> Tutti i pezzi tornano al loro posto.">Svuota tavolo</button>
+    </div>
+  </section>
+  <section>
+    <h3>Esplosione radiale <span class="k" data-tip="Un centro, un raggio, e i pezzi dentro la sfera che partono a ondate. Tutto animabile nel canale Esplosione.">?</span></h3>
+    <div class="row">
+      <button id="bRx" data-tip="<b>Esplosione radiale</b> Accende o spegne la sfera esplosiva." data-k="G">Spenta</button>
+      <button id="bRxSel" data-tip="<b>Esplodi la selezione</b> Centro e raggio sulla selezione, e solo quei pezzi esplodono.">Esplodi selezione</button>
+      <button id="bRxOnly" data-tip="<b>Solo selezione</b> Acceso: esplodono solo i pezzi selezionati in quel momento (memorizzati). Spento: tutto ciò che sta nel raggio.">Solo selezione</button>
+      <button id="bRxGiz" class="on" data-tip="<b>Mostra la sfera</b> Il raggio disegnato in viola. Non compare mai nei video.">◯</button>
+    </div>
+    <div id="fRx"></div>
+  </section>
+  <section>
+    <h3>Libreria voli <span class="k">L</span></h3>
+    <div id="lib"></div>
+    <div class="row" id="libAdd">
+      <button id="bLibSave" data-tip="<b>Aggiungi alla libreria</b> Salva il volo attuale tra i tuoi, con un nome. Resta nel browser.">+ Salva il mio volo</button>
+    </div>
+  </section>
+  <section>
+    <h3>Resa <span class="k" data-tip="M cambia la resa di tutto, Shift+M quella della selezione. Animabile: canale Resa per tutto il corpo, canale Pezzi per i singoli pezzi.">M</span></h3>
+    <div class="rlab">Tutto il corpo</div><div class="row lk" id="lookAll"></div>
+    <div class="rlab">Pezzi selezionati</div><div class="row lk" id="lookSel"></div>
+    <div id="fLook"></div>
+  </section>
+  <section>
+    <h3>Vista</h3>
+    <div id="fView"></div>
+    <div class="row" id="views"></div>
+  </section>
+  <section>
+    <h3>Sezione <span class="k">X</span></h3>
+    <div class="row">
+      <button id="bClip" data-tip="<b>Sezione</b> Taglia il corpo con un piano. Animabile." data-k="X">Spenta</button>
+      <span id="axes"></span>
+      <button id="bFlip" data-tip="<b>Inverti</b> Tieni l'altra metà." data-k="⇧X">⇅</button>
+    </div>
+    <div id="fClip"></div>
+  </section>
+  <section>
+    <h3>Volo</h3>
+    <div class="row">
+      <button id="bKey" class="on" data-tip="<b>Fotogramma chiave</b> Fotografa vista e parametri al tempo della testina. Poi nel pannello della chiave scegli cosa anima (camera, strati, sezione…)." data-k="K">+ Chiave</button>
+      <button id="bFly" data-tip="<b>Volo libero</b> WASD, Q/E giù/su, trascina per guardarti attorno, rotella = velocità, Shift = turbo." data-k="F">Volo libero</button>
+    </div>
+    <div class="row">
+      <button id="bEnter" data-tip="<b>Entra</b> Porta la camera DENTRO il pezzo selezionato." data-k="E">Entra</button>
+      <button id="bPilot" data-tip="<b>Pilota automatico</b> Volo lungo la linea centrale del pezzo selezionato (tubi: esofago, trachea, aorta)." data-k="J">Pilota automatico</button>
+    </div>
+    <div id="fFly"></div>
+  </section>
+  <section id="keyPanel">
+    <h3>Fotogramma chiave</h3>
+    <div id="keyInfo" class="empty">Nessuna chiave selezionata. Clicca un rombo nella timeline.</div>
+  </section>
+</aside>
+
+<footer>
+  <div id="tlbar">
+    <button id="bPlay" data-tip="<b>Play / pausa</b> Riproduce il volo in loop." data-k="Spazio">▶</button>
+    <button id="bPrev" class="ghost" data-tip="Chiave precedente" data-k="[">⏮</button>
+    <button id="bNext" class="ghost" data-tip="Chiave successiva" data-k="]">⏭</button>
+    <span id="time">0.00 s</span>
+    <div id="fDur"></div>
+    <span style="flex:1"></span>
+    <span style="font-size:11.5px;color:var(--faint)">trascina un rombo per spostarlo · trascinalo fuori dalla timeline per eliminarlo</span>
+    <button id="bUndo" class="ghost" data-tip="Annulla" data-k="⌘Z">↶</button>
+    <button id="bRedo" class="ghost" data-tip="Ripeti" data-k="⇧⌘Z">↷</button>
+  </div>
+  <div id="tlw"><canvas id="tl" data-tip="<b>Timeline</b> Clic/trascina: muovi la testina. Rombi = chiavi: clic per selezionarle, trascina per spostarle, trascinale via in verticale per eliminarle. I trattini colorati sotto ogni rombo dicono cosa anima."></canvas></div>
+</footer>
+</div>
+
+<div class="ov" id="guide"><div class="card">
+  <button class="close" data-close>Chiudi <kbd>Esc</kbd></button>
+  <h1>Anatomia <i>in</i> Volo</h1>
+  <p class="lede">Il Viaggio allucinante, ma senza rimpicciolire nessuno. 5.208 pezzi di corpo umano, un tavolo di sezione, una sfera esplosiva, una camera e una timeline. Il resto è regia.</p>
+  <h2>1 · Guardare</h2>
+  <ul>
+    <li><b>Trascina</b> per girare attorno al punto che guardi. <b>Rotella</b> per avvicinarti: se insisti, la camera <i>passa attraverso</i> le cose.</li>
+    <li><kbd>Shift</kbd>+trascina = pan. <kbd>Alt</kbd>+trascina = zoom.</li>
+    <li><kbd>1</kbd>…<kbd>7</kbd> = viste (fronte, retro, sinistra, destra, sopra, sotto, tre quarti). <kbd>Home</kbd> = tutto il corpo.</li>
+    <li><kbd>F</kbd> = <b>volo libero</b>: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, <kbd>Q</kbd>/<kbd>E</kbd> giù/su, trascina per guardarti attorno, rotella = velocità, <kbd>Shift</kbd> = turbo.</li>
+  </ul>
+  <h2>2 · Il corpo di vetro</h2>
+  <ul>
+    <li>Si parte con <b>tutto al 20%</b>. <b>Opacità generale</b>, in cima agli strati, regola tutto insieme.</li>
+    <li><b>Strati</b>: clic sul nome = acceso/spento, <kbd>Alt</kbd>+clic = solo quello, trascina la percentuale = opacità.</li>
+    <li><b>Clic</b> su un pezzo = selezione (<kbd>Shift</kbd>+clic per aggiungerne). Le etichette azzurre nel pannello Selezione sono i suoi gruppi: cliccale per prendere tutto il gruppo.</li>
+    <li>Accanto alla selezione compare un <b>cartellino</b> con l'opacità e l'estrazione <i>di quei pezzi</i>: vale per tutti quelli selezionati insieme.</li>
+    <li><kbd>H</kbd> nasconde, <kbd>I</kbd> isola, <kbd>Alt</kbd>+<kbd>H</kbd> fa riapparire tutto. <kbd>.</kbd> inquadra.</li>
+  </ul>
+  <h2>3 · Il tavolo di sezione</h2>
+  <ul>
+    <li>Seleziona un organo e premi <kbd>T</kbd>: esce dal corpo e si posa sul <b>tavolo</b> di fianco, in fila con gli altri. Pezzo dopo pezzo, fino allo scheletro.</li>
+    <li><kbd>R</kbd> lo rimette dentro. <b>Estrazione</b> nel cartellino va da 0 (al suo posto) a 1 (sul tavolo): valori intermedi = a metà strada, oltre 1 = vola via.</li>
+    <li><b>Esplodi tutto</b> allontana ogni pezzo dal centro del corpo. Negativo? Implosione. Nessuno ti ferma.</li>
+  </ul>
+  <h2>3b · Esplosione radiale e selezioni in massa</h2>
+  <ul>
+    <li><kbd>B</kbd> o <b>▭ Rettangolo</b> (oppure <kbd>⌘</kbd>+trascina): un riquadro prende tutti i pezzi visibili dentro. <kbd>Shift</kbd> aggiunge, <kbd>Alt</kbd> tenuto al rilascio toglie. Spegni prima gli strati che non vuoi pescare.</li>
+    <li>Nel cartellino, <b>Esplodi selezione</b> allontana i pezzi selezionati dal <i>loro</i> centro comune. Vale per uno o per mille, e finisce nelle chiavi (canale Pezzi).</li>
+    <li><b>Esplosione radiale</b>: una sfera con <b>centro</b> (<kbd>C</kbd> e clic sul corpo, o i campi X Y Z) e <b>raggio</b>. Dentro, ogni pezzo vola via dal centro.</li>
+    <li><b>Forza</b> quanto lontano, <b>Caduta</b> quanto si indebolisce verso il bordo (0 = tutti uguali, 1 lineare, 3 solo il cuore della sfera), <b>Curva</b> la morbidezza del movimento.</li>
+    <li><b>Ritardo</b> è il <i>time displace</i>: i pezzi partono a ondate in base alla distanza. Positivo = dal centro verso fuori, negativo = dal bordo verso dentro. <b>Disordine</b> mescola i tempi e storce le direzioni; <b>Seme</b> cambia il tiro di dadi. <b>Rotazione</b> fa girare i pezzi su se stessi (in giri).</li>
+    <li><b>Progresso</b> è il tempo dell’esplosione: da 0 a 1 tutti arrivano. Mettilo in due chiavi (0 e poi 1) e ottieni l’ondata. Oltre 1 continuano a volare.</li>
+  </ul>
+  <h2>3c · Resa</h2>
+  <ul>
+    <li>Otto modi di disegnare il corpo: <b>Normale</b>, <b>Argilla</b> (ombreggiato senza colore), <b>Ceramica</b> (argilla lucida), <b>Wireframe</b>, <b>Wire frontale</b> (solo le linee che vedresti davvero, le nascoste spariscono), <b>Raggi X</b>, <b>Normali</b> (i colori dicono dove guarda ogni superficie), <b>Cartone</b>.</li>
+    <li>La riga <i>Tutto il corpo</i> cambia la resa globale (<kbd>M</kbd>). La riga <i>Pezzi selezionati</i>, e i bottoncini nel cartellino, cambiano solo la selezione (<kbd>Shift</kbd>+<kbd>M</kbd>): cuore in ceramica dentro un corpo a raggi X, per dire. <b>Come tutto</b> li riallinea.</li>
+    <li>Nelle chiavi la resa <i>scatta</i> quando la testina arriva alla chiave: un taglio di montaggio. Globale = canale <b>Resa</b>, singoli pezzi = canale <b>Pezzi</b>. <b>Riempimento wire</b> colora l’interno del wire frontale, da invisibile a gesso (questo invece scorre morbido).</li>
+  </ul>
+  <h2>3d · Video</h2>
+  <ul>
+    <li><b>Video…</b> o <kbd>⌘E</kbd>: scegli formato, fps, qualità e intervallo. Il volo viene renderizzato fotogramma per fotogramma: anche se il computer arranca, il video è fluido. Esce un MP4 (H.264), o WebM se il browser fa lo schizzinoso. <kbd>Esc</kbd> interrompe.</li>
+  </ul>
+  <h2>4 · Entrare</h2>
+  <ul>
+    <li>Seleziona un organo e premi <kbd>E</kbd>: la camera ci finisce dentro, lungo il suo asse lungo. Accendi l'<b>Endoscopio</b> e un filo di <b>Nebbia</b>.</li>
+  </ul>
+  <h2>5 · Volare</h2>
+  <ul>
+    <li><kbd>K</kbd> = fotogramma chiave al tempo della testina. Nel suo pannello scegli <b>cosa anima</b>: Camera, Strati (anche l'opacità generale), Sezione, Esplosione, Pezzi (opacità ed estrazione dei singoli organi, tavolo, nascosti), Luci. Una chiave con la sola Sezione muove solo la lama, mentre la camera fa per conto suo.</li>
+    <li>Tra le chiavi tutto scorre su curve morbide. Ogni chiave ha la sua <b>andatura</b> (lineare, morbida, entrata, uscita, scatto).</li>
+    <li>Nella timeline trascini i rombi per spostarli; per eliminarli li <b>trascini fuori</b> in verticale. <kbd>U</kbd> aggiorna la chiave selezionata, <kbd>[</kbd> <kbd>]</kbd> saltano tra le chiavi, <kbd>←</kbd>/<kbd>→</kbd> muovono la testina.</li>
+    <li><kbd>J</kbd> = <b>pilota automatico</b> lungo la linea centrale del pezzo selezionato.</li>
+  </ul>
+  <h2>6 · Libreria voli</h2>
+  <ul>
+    <li>A destra, sotto l'esplosione, trovi 21 voli pronti (★): dentro l'aorta, lame che affettano il corpo, il tavolo di sezione, il cuore, il cervello… Un clic carica e parte. Si annulla con <kbd>⌘Z</kbd>.</li>
+    <li><b>+ Salva il mio volo</b> aggiunge il tuo alla lista. Per toglierne uno: × e poi conferma.</li>
+  </ul>
+  <h2>7 · Il resto</h2>
+  <ul>
+    <li>I campi numerici si regolano <b>trascinando sull'etichetta</b> (<kbd>Shift</kbd> = fine), oppure con un clic sul valore. Nessun limite.</li>
+    <li><kbd>⌘Z</kbd> / <kbd>⇧⌘Z</kbd> annulla e ripete. <kbd>⌘S</kbd> / <kbd>⌘O</kbd> salva e apre un volo, <kbd>P</kbd> salva una foto. Il lavoro si salva anche da solo nel browser.</li>
+  </ul>
+  <p style="color:var(--faint);font-size:12px;margin-top:18px">Modelli: Z-Anatomy / Open anatomy, Open 3D Model, BodyParts3D, via human-atlas (ctzurcanu). Licenze CC BY / BY-SA / BY-NC / BY-NC-SA, per uso personale e di ricerca. Non è uno strumento medico.</p>
+</div></div>
+
+<div class="ov" id="keysOv"><div class="card">
+  <button class="close" data-close>Chiudi <kbd>Esc</kbd></button>
+  <h1>Tasti</h1>
+  <p class="lede">Chi usa il mouse per tutto ci mette il doppio. Chi usa i tasti arriva prima allo stomaco.</p>
+  <div class="kgrid">
+    <div><kbd>Spazio</kbd></div><div>play / pausa</div><div><kbd>K</kbd></div><div>fotogramma chiave</div>
+    <div><kbd>U</kbd></div><div>aggiorna la chiave selezionata</div><div><kbd>⌫</kbd></div><div>elimina la chiave selezionata</div>
+    <div><kbd>[</kbd> <kbd>]</kbd></div><div>chiave precedente / successiva</div><div><kbd>←</kbd> <kbd>→</kbd></div><div>testina (⇧ = 1 s)</div>
+    <div><kbd>T</kbd></div><div>selezione sul tavolo</div><div><kbd>R</kbd></div><div>rimetti nel corpo</div>
+    <div><kbd>F</kbd></div><div>volo libero on/off</div><div><kbd>W A S D Q E</kbd></div><div>muoversi in volo</div>
+    <div><kbd>E</kbd></div><div>entra nel pezzo (fuori dal volo)</div><div><kbd>J</kbd></div><div>pilota automatico</div>
+    <div><kbd>L</kbd></div><div>vai alla libreria</div><div><kbd>X</kbd> / <kbd>⇧X</kbd></div><div>sezione / inverti</div>
+    <div><kbd>1</kbd>…<kbd>7</kbd></div><div>viste</div><div><kbd>Home</kbd></div><div>tutto il corpo</div>
+    <div><kbd>.</kbd></div><div>inquadra selezione</div><div><kbd>Esc</kbd></div><div>deseleziona</div>
+    <div><kbd>H</kbd> / <kbd>I</kbd></div><div>nascondi / isola</div><div><kbd>⌥H</kbd></div><div>mostra tutto</div>
+    <div><kbd>/</kbd></div><div>cerca</div><div><kbd>P</kbd></div><div>foto PNG</div>
+    <div><kbd>⌘Z</kbd> <kbd>⇧⌘Z</kbd></div><div>annulla / ripeti</div><div><kbd>⌘S</kbd> <kbd>⌘O</kbd></div><div>salva / apri volo</div>
+    <div><kbd>Shift</kbd>+trascina</div><div>pan</div><div><kbd>Alt</kbd>+trascina</div><div>zoom</div>
+    <div><kbd>B</kbd> / <kbd>⌘</kbd>+trascina</div><div>selezione a rettangolo</div><div><kbd>C</kbd></div><div>centro esplosione radiale</div>
+    <div><kbd>G</kbd></div><div>esplosione radiale on/off</div><div><kbd>⌘E</kbd></div><div>esporta video</div>
+    <div><kbd>M</kbd></div><div>resa di tutto il corpo</div><div><kbd>⇧M</kbd></div><div>resa della selezione</div>
+    <div><kbd>F1</kbd></div><div>guida</div><div><kbd>?</kbd></div><div>questo foglio</div>
+  </div>
+</div></div>
+
+<div class="ov" id="vidOv"><div class="card" style="max-width:520px">
+  <button class="close" data-close>Chiudi <kbd>Esc</kbd></button>
+  <h1>Esporta <i>video</i></h1>
+  <p class="lede">Un fotogramma alla volta, con calma. Il risultato è fluido anche se il computer suda.</p>
+  <div class="vrow"><span>Formato</span><span id="vRes" style="width:auto;display:flex;gap:5px;flex-wrap:wrap"></span></div>
+  <div class="vrow"><span>Fotogrammi/s</span><span id="vFps" style="width:auto;display:flex;gap:5px"></span></div>
+  <div id="vF"></div>
+  <div id="vInfo" style="font:11px var(--mono);color:var(--dim);margin-top:6px"></div>
+  <div id="vprog" style="display:none"><div></div></div>
+  <div class="row" style="margin-top:12px"><button id="vGo" class="on">Renderizza</button><button id="vStop" style="display:none">Interrompi</button></div>
+</div></div>
+<div id="tip"></div>
+<input id="fFlight" type="file" accept=".json,application/json" style="display:none">
+
+<script type="module">
+import * as THREE from 'three';
+const $=s=>document.querySelector(s);
+const VERSION='0.3';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,u)=>a+(b-a)*u;
+
+/* ===================== trascinamento robusto (penna!) ===================== */
+function drag(el,e,onMove,onEnd){
+  let done=false; try{el.setPointerCapture(e.pointerId)}catch(_){}
+  const end=ev=>{ if(done) return; done=true;
+    window.removeEventListener('pointermove',mv,true); window.removeEventListener('pointerup',end,true); window.removeEventListener('pointercancel',end,true);
+    el.removeEventListener('lostpointercapture',end); try{el.releasePointerCapture(e.pointerId)}catch(_){}
+    onEnd&&onEnd(ev); };
+  const mv=ev=>{ if(ev.buttons===0){ end(ev); return; } onMove(ev); };
+  window.addEventListener('pointermove',mv,true); window.addEventListener('pointerup',end,true); window.addEventListener('pointercancel',end,true);
+  el.addEventListener('lostpointercapture',end);
+}
+
+/* ===================== sistemi ===================== */
+const SYS=[
+ ['integumentary','Pelle','#d9a98a'],['fascia','Fasce','#c9c2a8'],['muscular','Muscoli','#b5493f'],['attachments','Inserzioni muscolari','#e0c060'],
+ ['skeletal','Scheletro','#e8e0cc'],['connective','Legamenti e cartilagini','#9fb7c9'],['nervous','Sistema nervoso','#e1bc68'],['sensory','Organi di senso','#d68fb0'],
+ ['arterial','Arterie','#d63a2e'],['venous','Vene','#3b62c4'],['lymphatic','Linfatico','#7fbf6a'],['cardiac','Cuore','#a8302c'],
+ ['respiratory','Respiratorio','#d9a0a8'],['digestive','Digerente','#d88a6a'],['urinary','Urinario','#c9a43c'],['reproductive','Riproduttivo','#c77ca6'],['endocrine','Endocrino','#9a7fd1']];
+const SYSL=Object.fromEntries(SYS.map(s=>[s[0],s[1]]));
+function sysAll(v,over={}){ const s={}; for(const [k] of SYS) s[k]={v:v>0&&k!=='attachments',o:Math.max(v,0.0001)}; for(const k in over){ const x=over[k]; s[k]={v:x>0,o:Math.max(x,0.0001)} } return s; }
+const defaultSys=()=>sysAll(0.2);
+
+/* ===================== stato ===================== */
+const CH=[['cam','Camera','#ffc94a'],['layers','Strati','#3dd6c6'],['clip','Sezione','#ff6a3d'],['explode','Esplosione','#c77cff'],['parts','Pezzi','#7fbf6a'],['light','Luci','#8ab4ff'],['look','Resa','#e6e6e6']];
+const S={explode:0,master:1,fov:40,fog:0,light:1,lamp:0,flySpeed:0.15,clip:{on:false,axis:'y',pos:1.0,flip:false},sys:defaultSys(),parts:{},table:[],hidden:new Set(),duration:20,keys:[]};
+let playhead=0, playing=false, selKey=-1, flyMode=false, curLib=null, boxMode=false, pickCenter=false, exporting=false, showGiz=true;
+const defRx=()=>({on:false,c:[0,1.1,0.02],r:0.45,force:0.35,fall:1,prog:1,delay:0.6,chaos:0.3,spin:0,curve:2,seed:1,only:[]});
+S.rx=defRx();
+const defLook=()=>({mode:'normale',fill:0}); S.look=defLook();
+const MODES=[['normale','Normale','I colori anatomici, luce morbida.'],['argilla','Argilla','Ombreggiato senza colore: tutto gesso, si legge solo la forma.'],['ceramica','Ceramica','Argilla lucida da lampada da studio (matcap). Elegantissima.'],['wire','Wireframe','Solo i triangoli, tutti, anche quelli dietro.'],['wirefront','Wire frontale','Solo le linee che vedresti davvero: le nascoste spariscono. Riempimento wire colora l’interno.'],['xray','Raggi X','Bordi luminosi, centro trasparente. Una lastra che gira.'],['normali','Normali','I colori dicono dove guarda ogni superficie. Psichedelico e utilissimo.'],['cartone','Cartone','Ombre a gradini, da fumetto.']];
+const MODEL=Object.fromEntries(MODES.map(m=>[m[0],m[1]]));
+
+/* ===================== three ===================== */
+const view=$('#view');
+const renderer=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.localClippingEnabled=true;
+view.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const BG=new THREE.Color('#0c0e12'); scene.background=BG;
+const fogE=new THREE.FogExp2(BG.getHex(),0); scene.fog=fogE;
+const camera=new THREE.PerspectiveCamera(40,1,0.0005,30);
+const target=new THREE.Vector3(0,0.87,0);
+camera.position.set(1.3,1.35,2.9); camera.lookAt(target); scene.add(camera);
+const hemi=new THREE.HemisphereLight(0xfff3e6,0x1c2029,1.0); scene.add(hemi);
+const head=new THREE.DirectionalLight(0xffffff,1.8); head.position.set(0.4,0.5,0); camera.add(head); head.target.position.set(0,0,-1); camera.add(head.target);
+const lamp=new THREE.PointLight(0xffe2cc,0,0,2); camera.add(lamp);
+const clipPlane=new THREE.Plane();
+const ORIGIN=new THREE.Vector3(0,0.87,0);
+let dirty=true;
+const ro=new ResizeObserver(()=>{const r=view.getBoundingClientRect(); renderer.setSize(r.width,r.height,false); camera.aspect=r.width/Math.max(1,r.height); camera.updateProjectionMatrix(); dirty=true;});
+ro.observe(view);
+// tavolo di sezione
+const TABLE_Y=0.78, TABLE_X0=0.5, TABLE_W=1.05, GAP=0.03;
+const tableGrp=new THREE.Group(); scene.add(tableGrp);
+const tableMat=new THREE.MeshStandardMaterial({color:0x2b3038,roughness:0.85,metalness:0.1,transparent:true,opacity:0});
+const tableTop=new THREE.Mesh(new THREE.BoxGeometry(1,0.02,1),tableMat); tableGrp.add(tableTop);
+const tableGrid=new THREE.GridHelper(1,20,0x4a5361,0x343a45); tableGrid.material.transparent=true; tableGrp.add(tableGrid);
+// sfera dell'esplosione radiale
+const giz=new THREE.Group(); scene.add(giz);
+{ const mat=new THREE.LineBasicMaterial({color:0xc77cff,transparent:true,opacity:0.55,depthTest:false});
+  const pts=[]; for(let i=0;i<=96;i++){ const a=i/96*Math.PI*2; pts.push(new THREE.Vector3(Math.cos(a),Math.sin(a),0)); }
+  const g=new THREE.BufferGeometry().setFromPoints(pts);
+  [[0,0,0],[Math.PI/2,0,0],[0,Math.PI/2,0]].forEach(r=>{ const l=new THREE.Line(g,mat); l.rotation.set(...r); l.renderOrder=999; giz.add(l); });
+  const dot=new THREE.Mesh(new THREE.OctahedronGeometry(0.012),new THREE.MeshBasicMaterial({color:0xc77cff,depthTest:false})); dot.renderOrder=999; giz.userData.dot=dot; scene.add(dot); }
+
+/* ===================== dati ===================== */
+let IDX=null; const meshes=[]; const byId=new Map(); const sysMats={}; const allMats=[]; const ownMats=new Set(); let nameList=[]; let groupMap=new Map();
+const selected=new Set();
+let matCache=null;
+function buildMaterials(){
+  const cache=new Map();
+  for(const p of IDX.parts){
+    const key=p.system+'|'+(p.material||''); if(cache.has(key)) continue;
+    const mc=IDX.materials&&IDX.materials[p.material]&&IDX.materials[p.material].color;
+    const col=new THREE.Color();
+    if(Array.isArray(mc)) col.setRGB(mc[0]/255,mc[1]/255,mc[2]/255,THREE.SRGBColorSpace); else col.set((SYS.find(s=>s[0]===p.system)||[0,0,'#aaaaaa'])[2]);
+    const m=new THREE.MeshStandardMaterial({color:col,roughness:0.62,metalness:0,side:THREE.DoubleSide});
+    m.userData.sys=p.system; cache.set(key,m); (sysMats[p.system]||(sysMats[p.system]=[])).push(m); allMats.push(m);
+  }
+  return cache;
+}
+function buildChunk(ci,ab){
+  const parts=IDX.parts;
+  for(let pi=0;pi<parts.length;pi++){
+    const p=parts[pi]; if(p.chunk!==ci) continue;
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(ab,p.positions,p.vertexCount*3),3));
+    g.setAttribute('normal',new THREE.BufferAttribute(new Int16Array(ab,p.normals,p.vertexCount*3),3,true));
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(ab,p.indices,p.indexCount),1));
+    const b0=new THREE.Vector3(...p.bounds[0]), b1=new THREE.Vector3(...p.bounds[1]);
+    g.boundingBox=new THREE.Box3(b0,b1);
+    const c=b0.clone().add(b1).multiplyScalar(0.5);
+    g.boundingSphere=new THREE.Sphere(c.clone(),b0.distanceTo(b1)/2);
+    const mat=matCache.get(p.system+'|'+(p.material||''));
+    const m=new THREE.Mesh(g,mat);
+    m.userData={pi,id:p.id,sys:p.system,c,mat,size:b1.clone().sub(b0)};
+    meshes[pi]=m; byId.set(p.id,m); scene.add(m);
+  }
+}
+
+/* ===================== caricamento ===================== */
+async function gunzipMaybe(ab){
+  const u=new Uint8Array(ab,0,2);
+  if(u[0]===0x1f&&u[1]===0x8b) return await new Response(new Blob([ab]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  return ab;
+}
+function dirSource(dir){
+  const get=async n=>{try{return await (await dir.getFileHandle(n)).getFile()}catch(e){return null}};
+  return {text:async n=>{const f=await get(n); if(!f) throw new Error('manca '+n); return f.text()},
+    buf:async n=>{let f=await get(n+'.gz')||await get(n); if(!f) throw new Error('manca '+n); return gunzipMaybe(await f.arrayBuffer())}};
+}
+function filesSource(files){
+  const map=new Map([...files].map(f=>[f.name,f]));
+  return {text:async n=>{const f=map.get(n); if(!f) throw new Error('manca '+n); return f.text()},
+    buf:async n=>{const f=map.get(n+'.gz')||map.get(n); if(!f) throw new Error('manca '+n); return gunzipMaybe(await f.arrayBuffer())}};
+}
+function httpSource(base){
+  return {text:async n=>{const r=await fetch(base+n); if(!r.ok) throw new Error(n); return r.text()},
+    buf:async n=>{let r=await fetch(base+n+'.gz'); if(!r.ok) r=await fetch(base+n); if(!r.ok) throw new Error(n); return gunzipMaybe(await r.arrayBuffer())}};
+}
+let loading=false;
+async function loadFrom(src){
+  if(loading||IDX) return; loading=true;
+  $('#bar').style.display='block'; const msg=$('#loadMsg');
+  try{
+    msg.textContent='leggo l’indice…';
+    IDX=JSON.parse(await src.text('atlas-male-complete.json'));
+    matCache=buildMaterials();
+    const q=IDX.chunks.map((c,i)=>({i,name:c.url.split('/').pop().replace(/\.gz$/,'')}));
+    const total=q.length; let done=0;
+    await Promise.all([0,1,2,3].map(async()=>{ while(q.length){ const c=q.shift(); const ab=await src.buf(c.name); buildChunk(c.i,ab); done++;
+      $('#bar div').style.width=(done/total*100)+'%'; msg.textContent=`blocco ${done}/${total} · ${meshes.filter(Boolean).length} pezzi`; applyAll(); } }));
+    afterLoad();
+  }catch(e){ console.error(e); msg.textContent='Problema: '+e.message+'. Hai scelto la cartella giusta?'; IDX=null; loading=false; }
+}
+function afterLoad(){
+  loading=false; $('#load').style.display='none';
+  nameList=IDX.parts.map((p,i)=>({i,n:p.name,l:p.name.toLowerCase()}));
+  groupMap=new Map(); IDX.parts.forEach((p,i)=>(p.groups||[]).forEach(g=>{if(!groupMap.has(g))groupMap.set(g,[]);groupMap.get(g).push(i)}));
+  buildLayers(); applyAll(); refreshUI(); buildLib();
+  $('#status').textContent=`${IDX.parts.length.toLocaleString('it')} pezzi · ${(IDX.triangles/1e6).toFixed(1)} M triangoli`;
+  toast('Corpo caricato. Buon viaggio.');
+}
+const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('anatomia-volo',1); r.onupgradeneeded=()=>r.result.createObjectStore('h'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error)});
+async function idbSet(k,v){try{const db=await idb(); db.transaction('h','readwrite').objectStore('h').put(v,k)}catch(e){}}
+async function idbGet(k){try{const db=await idb(); return await new Promise(r=>{const q=db.transaction('h').objectStore('h').get(k); q.onsuccess=()=>r(q.result); q.onerror=()=>r(null)})}catch(e){return null}}
+async function resolveDir(dir){ try{ await dir.getFileHandle('atlas-male-complete.json'); return dir }catch(e){} try{ return await dir.getDirectoryHandle('modelli') }catch(e){} return dir; }
+async function pickDir(){
+  if(!window.showDirectoryPicker){ $('#fPick').click(); return; }
+  try{ const d=await showDirectoryPicker({id:'anatomia-modelli',mode:'read'}); await idbSet('dir',d); loadFrom(dirSource(await resolveDir(d))); }catch(e){}
+}
+$('#bPick').onclick=pickDir; $('#bFolder').onclick=()=>{ if(IDX){toast('Il corpo è già caricato.');return} pickDir(); };
+$('#fPick').onchange=e=>loadFrom(filesSource(e.target.files));
+(async()=>{
+  if(location.protocol.startsWith('http')){ try{ const r=await fetch('modelli/atlas-male-complete.json',{method:'HEAD'}); if(r.ok){ loadFrom(httpSource('modelli/')); return; } }catch(e){} }
+  const d=await idbGet('dir'); if(!d) return;
+  try{ if(await d.queryPermission({mode:'read'})==='granted'){ loadFrom(dirSource(await resolveDir(d))); return; } }catch(e){}
+  const b=$('#bReopen'); b.style.display=''; b.textContent='Riapri «'+d.name+'»';
+  b.onclick=async()=>{ try{ if(await d.requestPermission({mode:'read'})==='granted') loadFrom(dirSource(await resolveDir(d))); }catch(e){} };
+})();
+
+/* ===================== tavolo: disposizione ===================== */
+let slots=new Map(), tableBox=null;
+function layoutTable(){
+  slots=new Map(); let x=0, z=0.32, rowD=0, minZ=0.32, maxX=0;
+  for(const id of S.table){ const m=byId.get(id); if(!m) continue; const s=m.userData.size;
+    const w=Math.max(s.x,0.01), d=Math.max(s.z,0.01);
+    if(x>0&&x+w>TABLE_W){ x=0; z-=rowD+GAP; rowD=0; }
+    slots.set(id,new THREE.Vector3(TABLE_X0+x+w/2, TABLE_Y+s.y/2+0.002, z-d/2));
+    x+=w+GAP; rowD=Math.max(rowD,d); maxX=Math.max(maxX,x); minZ=Math.min(minZ,z-d);
+  }
+  if(S.table.length){ const w=Math.max(maxX,0.3)+0.08, d=(0.32-minZ)+0.08; tableTop.scale.set(w,1,d); tableGrid.scale.set(w,1,d);
+    tableTop.position.set(TABLE_X0-0.04+w/2,TABLE_Y-0.011,0.36-d/2); tableGrid.position.set(TABLE_X0-0.04+w/2,TABLE_Y+0.0005,0.36-d/2); }
+}
+
+/* ===================== applicazione stato ===================== */
+/* ===================== esplosione radiale ===================== */
+const rxOff=new THREE.Vector3(), rxQ=new THREE.Quaternion(), rxC=new THREE.Vector3(), rxAx=new THREE.Vector3(), qI=new THREE.Quaternion(); let rxSpin=false, rxOnly=null;
+const hash=(i,s)=>{ const x=Math.sin(i*12.9898+s*78.233+0.137)*43758.5453; return x-Math.floor(x); };
+function rxPrep(){ rxOnly=S.rx&&S.rx.only&&S.rx.only.length?new Set(S.rx.only):null; }
+function rxEase(u,k){ k=Math.max(0.05,k); return u<0.5?0.5*Math.pow(2*u,k):1-0.5*Math.pow(2-2*u,k); }
+function radial(ud){ // calcola rxOff (e rxQ) per un pezzo; false se non è coinvolto
+  const R=S.rx; if(rxOnly&&!rxOnly.has(ud.id)) return false;
+  const dx=ud.c.x-R.c[0], dy=ud.c.y-R.c[1], dz=ud.c.z-R.c[2]; const d=Math.sqrt(dx*dx+dy*dy+dz*dz); const rad=Math.max(1e-6,Math.abs(R.r));
+  if(d>rad) return false;
+  const n=d/rad; const w=Math.pow(1-n,Math.max(0,R.fall));
+  const i=ud.pi, sd=R.seed||0; const r1=hash(i,sd), r2=hash(i+0.31,sd)-0.5, r3=hash(i+0.57,sd)-0.5, r4=hash(i+0.83,sd)-0.5;
+  const ch=Math.abs(R.chaos), D=Math.abs(R.delay)+ch;
+  const st=(R.delay>=0?n*R.delay:(1-n)*-R.delay)+ch*r1;
+  let u=R.prog*(1+D)-st; if(u<=0) return false;
+  const e=u<=1?rxEase(u,R.curve):1+(u-1);
+  if(d>1e-6) rxOff.set(dx/d,dy/d,dz/d); else rxOff.set(0,1,0);
+  if(ch){ rxOff.x+=r2*ch*1.5; rxOff.y+=r3*ch*1.5; rxOff.z+=r4*ch*1.5; if(rxOff.lengthSq()<1e-8) rxOff.set(0,1,0); rxOff.normalize(); }
+  rxOff.multiplyScalar(R.force*w*e);
+  rxSpin=!!R.spin; if(rxSpin){ rxAx.set(r2,r3,r4); if(rxAx.lengthSq()<1e-6) rxAx.set(0,1,0); rxAx.normalize(); rxQ.setFromAxisAngle(rxAx,R.spin*Math.PI*2*w*e*(0.5+r1)); }
+  return true;
+}
+let clipOnApplied=false, tableSig='';
+function partOv(id){ return S.parts[id]||null; }
+/* ===================== modi di resa ===================== */
+const allVar=new Set(); const ORANGE=new THREE.Color(0xff6a3d), CLAY=new THREE.Color(0xc9c3b8); const MC={};
+function matcap(kind){ if(MC[kind]) return MC[kind]; const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d');
+  if(kind==='xray'){ const r=g.createRadialGradient(128,128,0,128,128,128); r.addColorStop(0,'#000'); r.addColorStop(0.55,'#0b0b0b'); r.addColorStop(0.85,'#6a6a6a'); r.addColorStop(1,'#fff'); g.fillStyle=r; g.fillRect(0,0,256,256); }
+  else { g.fillStyle='#1a1917'; g.fillRect(0,0,256,256); const r=g.createRadialGradient(96,84,4,128,128,128); r.addColorStop(0,'#ffffff'); r.addColorStop(0.18,'#e9e4dc'); r.addColorStop(0.6,'#9d978d'); r.addColorStop(0.92,'#3b3833'); r.addColorStop(1,'#25231f'); g.fillStyle=r; g.beginPath(); g.arc(128,128,128,0,7); g.fill(); }
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return MC[kind]=t; }
+let toonT=null; function toonTex(){ if(toonT) return toonT; toonT=new THREE.DataTexture(new Uint8Array([60,60,60,255,140,140,140,255,255,255,255,255]),3,1); toonT.minFilter=toonT.magFilter=THREE.NearestFilter; toonT.needsUpdate=true; return toonT; }
+function variant(base,mode){ const V=base.userData.v||(base.userData.v={}); if(V[mode]) return V[mode];
+  const D=THREE.DoubleSide, col=base.color.clone(); let m;
+  switch(mode){
+    case 'argilla': m=new THREE.MeshStandardMaterial({color:CLAY,roughness:0.92,metalness:0,side:D}); break;
+    case 'ceramica': m=new THREE.MeshMatcapMaterial({color:0xffffff,matcap:matcap('clay'),side:D}); break;
+    case 'wire': case 'wirefront': m=new THREE.MeshBasicMaterial({color:col.clone().lerp(new THREE.Color(1,1,1),0.3),wireframe:true}); break;
+    case 'xray': m=new THREE.MeshMatcapMaterial({color:col.clone().lerp(new THREE.Color(0x8fc8ff),0.6).multiplyScalar(0.8),matcap:matcap('xray'),blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,side:D}); break;
+    case 'normali': m=new THREE.MeshNormalMaterial({side:D}); break;
+    case 'cartone': m=new THREE.MeshToonMaterial({color:col,gradientMap:toonTex(),side:D}); break;
+    default: return base;
+  }
+  m.userData.sys=base.userData.sys; if(m.color) m.userData.c0=m.color.clone(); m.clippingPlanes=S.clip.on?[clipPlane]:null; V[mode]=m; allVar.add(m); return m; }
+function syncVar(base,v,mode,sel){
+  const tr=mode==='xray'?true:base.transparent; if(v.transparent!==tr){ v.transparent=tr; v.needsUpdate=true; }
+  v.opacity=mode==='xray'?Math.min(1,base.opacity*0.42):base.opacity; v.depthWrite=mode==='xray'?false:base.depthWrite;
+  if(v.color&&v.userData.c0){ if(sel) v.color.copy(v.userData.c0).lerp(ORANGE,0.65); else v.color.copy(v.userData.c0); } }
+const occ=new THREE.MeshBasicMaterial({color:0x0c0e12,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
+let wfCount=0;
+function renderScene(){
+  if(!wfCount){ renderer.render(scene,camera); return; }
+  occ.color.copy(BG).lerp(CLAY,clamp(S.look.fill,0,1)); occ.clippingPlanes=S.clip.on?[clipPlane]:null;
+  camera.layers.set(1); scene.overrideMaterial=occ; renderer.render(scene,camera); scene.overrideMaterial=null; camera.layers.set(0);
+  renderer.autoClear=false; renderer.render(scene,camera); renderer.autoClear=true;
+}
+function ensureOwn(m){ if(m.userData.own) return m.userData.own; const ud0=m.userData.mat.userData; m.userData.mat.userData={sys:ud0.sys}; const o=m.userData.mat.clone(); m.userData.mat.userData=ud0; o.userData={sys:m.userData.sys}; o.clippingPlanes=S.clip.on?[clipPlane]:null; m.userData.own=o; ownMats.add(o); m.material=o; return o; }
+function dropOwn(m){ const o=m.userData.own; if(!o) return; ownMats.delete(o); if(o.userData.v) for(const k in o.userData.v){ allVar.delete(o.userData.v[k]); o.userData.v[k].dispose(); } o.dispose(); m.userData.own=null; m.material=m.userData.mat; }
+function setMatOpacity(mat,eff){ const tr=eff<0.999; if(mat.transparent!==tr){mat.transparent=tr; mat.needsUpdate=true} mat.opacity=eff; mat.depthWrite=!tr; }
+function sysEff(sys,s=S.sys){ const st=s[sys]; return st&&st.v?clamp(st.o,0,1):0; }
+function applyAll(){
+  const M=Math.max(0,S.master);
+  for(const s in sysMats){ const e=clamp(sysEff(s)*M,0,1); for(const m of sysMats[s]) setMatOpacity(m,e); }
+  const sig=S.table.join('|'); if(sig!==tableSig){ layoutTable(); tableSig=sig; }
+  let tabMax=0; const tmp=new THREE.Vector3();
+  const rxOn=S.rx&&S.rx.on; rxPrep(); wfCount=0;
+  for(const m of meshes){ if(!m) continue; const ud=m.userData; const ov=S.parts[ud.id];
+    const needOwn=selected.has(m)||(ov&&ov.o!=null);
+    if(needOwn){ const o=ensureOwn(m); const e=clamp(((ov&&ov.o!=null)?ov.o:sysEff(ud.sys))*M,0,1); setMatOpacity(o,selected.has(m)?Math.max(e,0.35):e);
+      o.emissive.setHex(selected.has(m)?0xff6a3d:0x000000); o.emissiveIntensity=selected.has(m)?0.35:0; }
+    else if(ud.own) dropOwn(m);
+    const eff=(ov&&ov.o!=null)?ov.o*M:sysEff(ud.sys)*M;
+    m.visible=(eff>0.003||selected.has(m)) && !S.hidden.has(ud.id);
+    { const mode=(ov&&ov.r)||S.look.mode, base=ud.own||ud.mat;
+      if(mode==='normale'){ if(m.material!==base) m.material=base; } else { const v=variant(base,mode); syncVar(base,v,mode,selected.has(m)); if(m.material!==v) m.material=v; }
+      if(mode==='wirefront'&&m.visible){ m.layers.enable(1); wfCount++; } else m.layers.disable(1); }
+    // posizione: esplosione ↔ tavolo
+    const x=ov&&ov.x?ov.x:0; tmp.copy(ud.c).sub(ORIGIN).multiplyScalar(S.explode);
+    if(ov&&ov.e){ const a=ov.a||[ORIGIN.x,ORIGIN.y,ORIGIN.z]; tmp.x+=(ud.c.x-a[0])*ov.e; tmp.y+=(ud.c.y-a[1])*ov.e; tmp.z+=(ud.c.z-a[2])*ov.e; }
+    let rot=false; if(rxOn&&radial(ud)){ tmp.add(rxOff); rot=rxSpin; }
+    if(x&&slots.has(ud.id)){ const tv=slots.get(ud.id).clone().sub(ud.c); tmp.lerp(tv,x); if(rot) rxQ.slerp(qI,clamp(x,0,1)); if(m.visible) tabMax=Math.max(tabMax,Math.min(1,x)); }
+    if(rot){ m.quaternion.copy(rxQ); rxC.copy(ud.c).applyQuaternion(rxQ); m.position.copy(tmp).add(ud.c).sub(rxC); }
+    else { if(m.userData.rotd){ m.quaternion.identity(); } m.position.copy(tmp); }
+    m.userData.rotd=rot;
+  }
+  giz.visible=!!(S.rx&&S.rx.on&&showGiz&&!exporting); giz.userData.dot.visible=giz.visible;
+  if(giz.visible){ giz.position.fromArray(S.rx.c); giz.scale.setScalar(Math.max(1e-4,Math.abs(S.rx.r))); giz.userData.dot.position.fromArray(S.rx.c); }
+  tableMat.opacity=tabMax*0.92; tableGrid.material.opacity=tabMax*0.6; tableGrp.visible=tabMax>0.01;
+  const on=S.clip.on; const ax={x:new THREE.Vector3(1,0,0),y:new THREE.Vector3(0,1,0),z:new THREE.Vector3(0,0,1)}[S.clip.axis];
+  clipPlane.normal.copy(ax).multiplyScalar(S.clip.flip?1:-1); clipPlane.constant=S.clip.flip?-S.clip.pos:S.clip.pos;
+  if(clipOnApplied!==on){ for(const m of [...allMats,...ownMats,...allVar]){ m.clippingPlanes=on?[clipPlane]:null; m.needsUpdate=true } clipOnApplied=on; }
+  fogE.density=Math.max(0,S.fog);
+  hemi.intensity=S.light*1.0; head.intensity=S.light*1.8; lamp.intensity=Math.max(0,S.lamp);
+  if(camera.fov!==S.fov){ camera.fov=clamp(S.fov,1,175); camera.updateProjectionMatrix(); }
+  dirty=true;
+}
+
+/* ===================== undo / redo ===================== */
+const hist=[], fut=[];
+function snap(){ return JSON.stringify({...S,hidden:[...S.hidden]}); }
+function restore(js){ const o=JSON.parse(js); Object.assign(S,o); S.hidden=new Set(o.hidden||[]); S.parts=o.parts||{}; S.table=o.table||[]; S.rx={...defRx(),...(o.rx||{})}; S.look={...defLook(),...(o.look||{})}; if(S.master==null) S.master=1; if(selKey>=S.keys.length) selKey=-1; applyAll(); refreshUI(); }
+function pushUndo(){ hist.push(snap()); if(hist.length>300) hist.shift(); fut.length=0; saveLocal(); }
+function undo(){ if(!hist.length){toast('Niente da annullare');return} fut.push(snap()); restore(hist.pop()); toast('Annullato'); }
+function redo(){ if(!fut.length){toast('Niente da ripetere');return} hist.push(snap()); restore(fut.pop()); toast('Ripetuto'); }
+let saveT=0; function saveLocal(){ clearTimeout(saveT); saveT=setTimeout(()=>{ try{ localStorage.setItem('anatomia-volo-v2',snap()) }catch(e){} },400); }
+try{ const s=localStorage.getItem('anatomia-volo-v2'); if(s){ const o=JSON.parse(s); Object.assign(S,o); S.hidden=new Set(o.hidden||[]); S.sys={...defaultSys(),...S.sys}; S.parts=o.parts||{}; S.table=o.table||[]; S.rx={...defRx(),...(o.rx||{})}; S.look={...defLook(),...(o.look||{})}; } }catch(e){}
+
+/* ===================== campi trascinabili ===================== */
+const fields=[]; let keyFieldUpd=null;
+function field(parent,o){ // {label,tip,k,get,set,step,dec,temp,undo}
+  const d=document.createElement('div'); d.className='f';
+  const l=document.createElement('label'); l.textContent=o.label; l.dataset.tip=`<b>${o.label}</b> ${o.tip||''}<br><span style="color:var(--faint)">Trascina l'etichetta (Shift = fine), o clicca il valore per scriverlo.</span>`; if(o.k) l.dataset.k=o.k;
+  const i=document.createElement('input'); i.type='text';
+  d.append(l,i); parent.append(d);
+  const upd=()=>{ if(document.activeElement!==i){ const v=+o.get(); i.value=isNaN(v)?'—':v.toFixed(o.dec??2); } };
+  l.addEventListener('pointerdown',e=>{ e.preventDefault(); (o.undo||pushUndo)(); let last=e.clientX, v=+o.get(); if(isNaN(v)) v=0; l.classList.add('drag');
+    drag(l,e,ev=>{ v+=(ev.clientX-last)*o.step*(ev.shiftKey?0.1:1); last=ev.clientX; o.set(v); applyAll(); upd(); drawTL(); },
+      ()=>{ l.classList.remove('drag'); saveLocal(); refreshUI(); }); });
+  i.addEventListener('change',()=>{ const v=parseFloat(i.value.replace(',','.')); if(!isNaN(v)){ pushUndo(); o.set(v); applyAll(); drawTL(); } upd(); i.blur(); });
+  i.addEventListener('keydown',e=>{ if(e.key==='Escape'){ upd(); i.blur(); } e.stopPropagation(); });
+  if(o.temp==='key') keyFieldUpd=upd; else if(!o.temp) fields.push(upd);
+  upd(); return upd;
+}
+field($('#fMaster'),{label:'Opacità generale',tip:'Moltiplica l’opacità di tutto, strati e pezzi insieme. 1 = come impostato, 0 = sparisce tutto. Animabile (canale Strati).',get:()=>S.master,set:v=>S.master=Math.max(0,v),step:0.004});
+field($('#fExpl'),{label:'Esplodi tutto',tip:'Allontana ogni pezzo dal centro del corpo. 0 = intero, 0.5 = manuale di anatomia, negativo = implosione.',get:()=>S.explode,set:v=>S.explode=v,step:0.004});
+field($('#fExpl'),{label:'Estrazione selezione',tip:'Per i pezzi selezionati: 0 = al loro posto, 1 = sul tavolo, in mezzo = a metà strada. Oltre 1… vola.',get:()=>selAvg('x',0),set:v=>selSet('x',v,true),step:0.004});
+field($('#fExpl'),{label:'Esplodi selezione',tip:'Allontana i pezzi selezionati dal loro centro comune (non da quello del corpo). Animabile (canale Pezzi).',get:()=>selAvg('e',0),set:v=>selSetE(v),step:0.004});
+field($('#fExpl'),{label:'Opacità selezione',tip:'Opacità propria dei pezzi selezionati, indipendente dal loro strato.',get:()=>selAvg('o',null),set:v=>selSet('o',clamp(v,0,1)),step:0.004});
+const RXF=[
+ ['Progresso','prog','Il tempo dell’esplosione: 0 = tutti a casa, 1 = tutti arrivati. Mettilo in due chiavi e hai l’ondata. Oltre 1 continuano a volare.',0.004,2],
+ ['Forza','force','Quanto lontano volano i pezzi, in metri (al centro della sfera). Negativo = implosione verso il centro.',0.003,3],
+ ['Raggio','r','Raggio della sfera, in metri. Fuori dalla sfera nessuno si muove.',0.003,3],
+ ['Caduta','fall','Come si indebolisce l’esplosione verso il bordo. 0 = tutti uguali, 1 = lineare, 3 = solo il cuore.',0.01,2],
+ ['Ritardo','delay','Time displace. Positivo: i pezzi vicini al centro partono prima, i lontani dopo. Negativo: al contrario. 0 = tutti insieme.',0.005,2],
+ ['Disordine','chaos','Mescola i tempi di partenza e storce le direzioni. Il pizzico di rumore procedurale.',0.005,2],
+ ['Rotazione giri','spin','Quanti giri fanno i pezzi su se stessi mentre volano.',0.005,2],
+ ['Curva','curve','Morbidezza del moto di ogni pezzo. 1 = lineare, 2 = morbida, 4 = scattante al centro.',0.01,2],
+ ['Seme','seed','Cambia il tiro di dadi del disordine.',0.05,1]];
+for(const [lab,k,tip,st,dec] of RXF) field($('#fRx'),{label:lab,tip,get:()=>S.rx[k],set:v=>{S.rx[k]=v; if(!S.rx.on&&k!=='seed') S.rx.on=true;},step:st,dec});
+['X','Y','Z'].forEach((a,i)=>field($('#fRx'),{label:'Centro '+a,tip:'Posizione del centro, in metri ('+['sinistra/destra','piedi/testa','dietro/davanti'][i]+'). C + clic sul corpo è più comodo.',get:()=>S.rx.c[i],set:v=>{S.rx.c[i]=v},step:0.002,dec:3}));
+field($('#fView'),{label:'Campo visivo °',tip:'Grandangolo (alto) o tele (basso). Dentro un tubo, 70–90° fa molto endoscopio.',get:()=>S.fov,set:v=>S.fov=v,step:0.25,dec:1});
+field($('#fView'),{label:'Nebbia',tip:'Nebbia di profondità. Dentro gli organi, 5–30 danno il senso del tunnel.',get:()=>S.fog,set:v=>S.fog=v,step:0.05});
+field($('#fView'),{label:'Luce',tip:'Intensità delle luci generali.',get:()=>S.light,set:v=>S.light=v,step:0.01});
+field($('#fView'),{label:'Endoscopio',tip:'Lampada attaccata alla camera. Dentro: 0.01–0.05.',get:()=>S.lamp,set:v=>S.lamp=v,step:0.0005,dec:4});
+field($('#fClip'),{label:'Posizione',tip:'Dove passa il piano di taglio, in metri (y: 0 = piedi, 1.74 = testa). Animabile (canale Sezione).',get:()=>S.clip.pos,set:v=>S.clip.pos=v,step:0.002,dec:3});
+field($('#fFly'),{label:'Velocità volo',tip:'Metri al secondo in volo libero.',get:()=>S.flySpeed,set:v=>S.flySpeed=v,step:0.002,dec:3});
+field($('#fDur'),{label:'Durata s',tip:'Lunghezza della timeline.',get:()=>S.duration,set:v=>S.duration=Math.max(0.5,v),step:0.05,dec:1});
+// HUD del pezzo
+field($('#phF'),{label:'Opacità',tip:'Solo per i pezzi selezionati.',get:()=>selAvg('o',null),set:v=>selSet('o',clamp(v,0,1)),step:0.004});
+field($('#phF'),{label:'Esplodi selezione',tip:'Allontana i pezzi selezionati dal loro centro comune. Vale per tutti quelli selezionati. Negativo = si stringono.',get:()=>selAvg('e',0),set:v=>selSetE(v),step:0.004});
+field($('#phF'),{label:'Estrazione → tavolo',tip:'0 = nel corpo, 1 = sul tavolo di sezione.',get:()=>selAvg('x',0),set:v=>selSet('x',v,true),step:0.004});
+
+function selAvg(k,def){ if(!selected.size) return NaN; let s=0,n=0; for(const m of selected){ const ov=S.parts[m.userData.id]; let v=ov&&ov[k]!=null?ov[k]:def; if(v==null) v=sysEff(m.userData.sys); s+=v; n++; } return s/n; }
+let selAnchor=null;
+function computeAnchor(){ if(!selected.size){ selAnchor=null; return; } const c=new THREE.Vector3(); for(const m of selected) c.add(m.userData.c); c.multiplyScalar(1/selected.size); selAnchor=c.toArray(); }
+function selSetE(v){ if(!selAnchor) computeAnchor(); for(const m of selected){ const id=m.userData.id; const ov=S.parts[id]||(S.parts[id]={}); ov.e=v; ov.a=selAnchor; } }
+function selSet(k,v,toTable){ for(const m of selected){ const id=m.userData.id; const ov=S.parts[id]||(S.parts[id]={}); ov[k]=v; if(toTable&&!S.table.includes(id)) S.table.push(id); } }
+
+const VIEWS=[['Fronte',[0,0,1],'1'],['Retro',[0,0,-1],'2'],['Sx',[1,0,0],'3'],['Dx',[-1,0,0],'4'],['Sopra',[0,1,0.0001],'5'],['Sotto',[0,-1,0.0001],'6'],['¾',[0.6,0.25,0.75],'7']];
+VIEWS.forEach(([n,d,k])=>{const b=document.createElement('button'); b.textContent=n; b.dataset.tip=`<b>Vista ${n}</b> Stessa distanza, nuova direzione.`; b.dataset.k=k; b.onclick=()=>setView(d); $('#views').append(b);});
+['x','y','z'].forEach(a=>{const b=document.createElement('button'); b.textContent=a.toUpperCase(); b.dataset.axis=a; b.dataset.tip={x:'Taglio sagittale (sinistra/destra)',y:'Taglio assiale (sopra/sotto)',z:'Taglio coronale (davanti/dietro)'}[a]; b.onclick=()=>{pushUndo(); S.clip.axis=a; if(a!=='y'&&Math.abs(S.clip.pos)>0.4) S.clip.pos=0; if(a==='y'&&S.clip.pos<0.05) S.clip.pos=1; S.clip.on=true; applyAll(); refreshUI();}; $('#axes').append(b);});
+$('#bClip').onclick=()=>{pushUndo(); S.clip.on=!S.clip.on; applyAll(); refreshUI();};
+$('#bFlip').onclick=()=>{pushUndo(); S.clip.flip=!S.clip.flip; applyAll(); refreshUI();};
+
+/* ===================== strati ===================== */
+function buildLayers(){
+  const box=$('#layers'); box.innerHTML='';
+  const counts={}; if(IDX) IDX.parts.forEach(p=>counts[p.system]=(counts[p.system]||0)+1);
+  for(const [k,label,col] of SYS){
+    if(IDX&&!counts[k]) continue;
+    const r=document.createElement('div'); r.className='ly'; r.dataset.sys=k;
+    const sw=document.createElement('div'); sw.className='sw'; const mc=sysMats[k]&&sysMats[k][0]; sw.style.background=mc?'#'+mc.color.getHexString(THREE.SRGBColorSpace):col;
+    const nm=document.createElement('div'); nm.className='nm'; nm.innerHTML=label+`<span class="cnt">${counts[k]||''}</span>`;
+    nm.dataset.tip=`<b>${label}</b> Clic: acceso/spento. Alt+clic: solo questo strato (rifallo per tornare a tutti).`;
+    const op=document.createElement('div'); op.className='op'; op.dataset.tip='<b>Opacità dello strato</b> Trascina orizzontalmente (Shift = fine).';
+    const tog=e=>{ pushUndo(); if(e.altKey){ const solo=SYS.every(([kk])=>kk===k? S.sys[kk].v : !S.sys[kk].v); if(solo){ for(const [kk] of SYS) S.sys[kk].v=kk!=='attachments'; } else { for(const [kk] of SYS) S.sys[kk].v=(kk===k); } } else S.sys[k].v=!S.sys[k].v; applyAll(); refreshUI(); };
+    nm.onclick=tog; sw.onclick=tog;
+    op.addEventListener('pointerdown',e=>{ e.preventDefault(); pushUndo(); let last=e.clientX, v=S.sys[k].o; S.sys[k].v=true;
+      drag(op,e,ev=>{ v=clamp(v+(ev.clientX-last)*0.005*(ev.shiftKey?0.1:1),0,1); last=ev.clientX; S.sys[k].o=v; applyAll(); refreshLayers(); },()=>saveLocal()); });
+    r.append(sw,nm,op); box.append(r);
+  }
+  refreshLayers();
+}
+function refreshLayers(){ document.querySelectorAll('.ly').forEach(r=>{ const st=S.sys[r.dataset.sys]; r.classList.toggle('off',!st.v); r.querySelector('.op').textContent=Math.round(st.o*100)+'%'; }); }
+$('#bAllOn').onclick=()=>{pushUndo(); S.sys=sysAll(1); S.master=1; applyAll(); refreshUI();};
+$('#bAll20').onclick=()=>{pushUndo(); S.sys=sysAll(0.2); S.master=1; applyAll(); refreshUI();};
+$('#bReveal').onclick=()=>{pushUndo(); S.hidden.clear(); applyAll(); refreshUI(); toast('Tutto visibile');};
+
+/* ===================== selezione ===================== */
+function selectMeshes(list,add){
+  if(!add) selected.clear();
+  for(const m of list){ if(!m) continue; if(add&&selected.has(m)&&list.length===1){ selected.delete(m); continue; } selected.add(m); }
+  applyAll(); refreshSel();
+}
+function selName(){ const a=[...selected]; return a.length===1?IDX.parts[a[0].userData.pi].name:a.length+' pezzi'; }
+function refreshSel(){
+  computeAnchor(); refreshLook();
+  const box=$('#sel');
+  if(!selected.size){ box.innerHTML='<div class="empty">Clicca un pezzo del corpo. Shift+clic per aggiungerne altri.</div>'; $('#phud').style.display='none'; refreshFieldsLite(); return; }
+  const arr=[...selected];
+  if(arr.length===1){ const p=IDX.parts[arr[0].userData.pi];
+    box.innerHTML=`<div class="name">${p.name}</div><div class="meta">${SYSL[p.system]||p.system} · ${p.vertexCount.toLocaleString('it')} vertici · ${p.license}</div>`+
+      (p.groups||[]).map(g=>`<span class="chip" data-g="${encodeURIComponent(g)}" data-tip="Seleziona tutto il gruppo <b>${g}</b> (${(groupMap.get(g)||[]).length} pezzi). Shift = aggiungi.">${g}</span>`).join('');
+  } else box.innerHTML=`<div class="name">${arr.length} pezzi</div><div class="meta">${arr.slice(0,8).map(m=>IDX.parts[m.userData.pi].name).join(' · ')}${arr.length>8?' …':''}</div>`;
+  box.insertAdjacentHTML('beforeend',`<div class="row"><button data-a="frame" data-tip="Inquadra la selezione" data-k=".">Inquadra</button><button data-a="enter" data-tip="Entra nel pezzo" data-k="E">Entra</button><button data-a="table" data-tip="Sul tavolo" data-k="T">Tavolo</button><button data-a="hide" data-tip="Nascondi la selezione" data-k="H">Nascondi</button><button data-a="iso" data-tip="Nascondi tutto il resto" data-k="I">Isola</button><button data-a="reset" data-tip="Toglie opacità propria ed estrazione: il pezzo torna a seguire il suo strato.">Azzera</button></div>`);
+  box.querySelectorAll('.chip').forEach(c=>c.onclick=e=>selectMeshes((groupMap.get(decodeURIComponent(c.dataset.g))||[]).map(i=>meshes[i]),e.shiftKey));
+  box.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>({frame:frameSel,enter:enterSel,table:()=>toTable(1),hide:hideSel,iso:isoSel,reset:resetSel})[b.dataset.a]());
+  $('#phT').textContent=selName(); $('#phS').textContent=arr.length===1?(SYSL[IDX.parts[arr[0].userData.pi].system]||''):'selezione multipla: i valori valgono per tutti';
+  $('#phud').style.display='block'; placePhud(); refreshFieldsLite();
+}
+function resetSel(){ pushUndo(); for(const m of selected){ delete S.parts[m.userData.id]; S.table=S.table.filter(i=>i!==m.userData.id); } applyAll(); refreshUI(); }
+function hideSel(){ if(!selected.size) return; pushUndo(); for(const m of selected) S.hidden.add(m.userData.id); selectMeshes([],false); applyAll(); toast('Nascosto · ⌥H per riaverlo'); }
+function isoSel(){ if(!selected.size) return; pushUndo(); const keep=new Set([...selected].map(m=>m.userData.id)); for(const m of meshes) if(m&&!keep.has(m.userData.id)) S.hidden.add(m.userData.id); applyAll(); toast('Isolato · ⌥H per tornare'); }
+function selBox(){ const b=new THREE.Box3(); for(const m of selected){ b.union(m.geometry.boundingBox.clone().translate(m.position)); } return b; }
+function frameBox(b){ const c=b.getCenter(new THREE.Vector3()); const r=b.getSize(new THREE.Vector3()).length()/2;
+  const d=Math.max(0.01,r/Math.sin(THREE.MathUtils.degToRad(camera.fov)/2)*1.05); const dir=camera.position.clone().sub(target).normalize(); target.copy(c); camera.position.copy(c).addScaledVector(dir,d); camera.lookAt(target); dirty=true; }
+function frameSel(){ frameBox(selected.size?selBox():new THREE.Box3(new THREE.Vector3(-0.34,0,-0.15),new THREE.Vector3(0.34+(S.table.length?1.1:0),1.74,0.3))); }
+function enterSel(){ if(selected.size!==1){toast('Seleziona un pezzo solo, poi E');return} const m=[...selected][0]; const s=m.userData.size; const c=m.userData.c.clone().add(m.position);
+  const ax=s.x>=s.y&&s.x>=s.z?new THREE.Vector3(1,0,0):s.y>=s.z?new THREE.Vector3(0,-1,0):new THREE.Vector3(0,0,1);
+  camera.position.copy(c); target.copy(c).addScaledVector(ax,0.02); camera.lookAt(target); if(S.lamp<0.002){S.lamp=0.02; applyAll(); refreshUI();} dirty=true; toast('Dentro: '+IDX.parts[m.userData.pi].name); }
+// tween estrazione
+const tweens=new Map();
+function toTable(to){ if(!selected.size){toast('Prima seleziona qualcosa');return} pushUndo();
+  for(const m of selected){ const id=m.userData.id; const ov=S.parts[id]||(S.parts[id]={}); if(to>0&&!S.table.includes(id)) S.table.push(id); tweens.set(id,{from:ov.x||0,to,t0:performance.now(),dur:650}); }
+  toast(to>0?(selected.size>1?selected.size+' pezzi':selName())+' sul tavolo':'Rimesso al suo posto'); }
+$('#bTable').onclick=()=>toTable(1); $('#bBack').onclick=()=>toTable(0); $('#phTable').onclick=()=>toTable(1); $('#phBack').onclick=()=>toTable(0); $('#phHide').onclick=hideSel;
+$('#phud .x').onclick=()=>selectMeshes([],false);
+$('#bClear').onclick=()=>{ if(!S.table.length){toast('Il tavolo è già vuoto');return} pushUndo(); for(const id of S.table){ const ov=S.parts[id]; if(ov) tweens.set(id,{from:ov.x||0,to:0,t0:performance.now(),dur:650}); } setTimeout(()=>{ S.table=[]; applyAll(); saveLocal(); },700); toast('Tavolo svuotato'); };
+function placePhud(){
+  const ph=$('#phud'); if(!selected.size||ph.style.display==='none') return;
+  const b=selBox(); const c=b.getCenter(new THREE.Vector3()); const v=c.clone().project(camera);
+  const r=view.getBoundingClientRect(); let x=(v.x+1)/2*r.width+36, y=(1-v.y)/2*r.height-30;
+  if(v.z>1){ x=r.width-240; y=60; }
+  ph.style.left=clamp(x,8,r.width-224)+'px'; ph.style.top=clamp(y,8,r.height-150)+'px';
+}
+
+/* ===================== ricerca ===================== */
+let resIdx=0, resList=[];
+$('#q').addEventListener('input',search);
+$('#q').addEventListener('keydown',e=>{ e.stopPropagation(); if(e.key==='Enter'&&resList[resIdx]) resList[resIdx].act(e.shiftKey); if(e.key==='ArrowDown'){resIdx=Math.min(resList.length-1,resIdx+1);markRes()} if(e.key==='ArrowUp'){resIdx=Math.max(0,resIdx-1);markRes()} if(e.key==='Escape'){$('#q').blur()} });
+function search(){
+  const q=$('#q').value.trim().toLowerCase(); const box=$('#results'); box.innerHTML=''; resList=[]; resIdx=0;
+  if(!IDX||q.length<2) return;
+  const gs=[...groupMap.keys()].filter(g=>g.toLowerCase().includes(q)).sort((a,b)=>a.length-b.length).slice(0,8);
+  for(const g of gs) resList.push({h:`▸ ${g}`,s:groupMap.get(g).length+' pezzi',c:'grp',act:add=>{selectMeshes(groupMap.get(g).map(i=>meshes[i]),add);frameSel()}});
+  const ps=nameList.filter(x=>x.l.includes(q)).sort((a,b)=>(a.l.indexOf(q)-b.l.indexOf(q))||(a.n.length-b.n.length)).slice(0,60);
+  for(const x of ps) resList.push({h:x.n,s:SYSL[IDX.parts[x.i].system]||'',act:add=>{selectMeshes([meshes[x.i]],add);frameSel()}});
+  resList.forEach(r=>{ const d=document.createElement('div'); d.className='res '+(r.c||''); d.innerHTML=`<span>${r.h}</span><span class="s">${r.s}</span>`; d.onclick=e=>r.act(e.shiftKey); box.append(d); });
+  markRes();
+}
+function markRes(){ [...$('#results').children].forEach((d,i)=>d.classList.toggle('hi',i===resIdx)); }
+
+/* ===================== navigazione ===================== */
+const ray=new THREE.Raycaster(); let ptr=null; let spaceDown=false; const held=new Set();
+renderer.domElement.addEventListener('pointerdown',e=>{
+  if(!IDX) return;
+  const mode=(boxMode&&!e.altKey&&!(spaceDown&&(e.metaKey||e.ctrlKey)))||((e.metaKey||e.ctrlKey)&&!spaceDown)?'box':e.shiftKey?'pan':e.altKey?'zoom':(spaceDown&&(e.metaKey||e.ctrlKey))?'zoom':flyMode?'look':'orbit';
+  ptr={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:performance.now(),mode,moved:false,shift:e.shiftKey}; view.classList.add(mode==='pan'?'pan':mode==='zoom'?'zoom':'x');
+  drag(renderer.domElement,e,ev=>{
+    const dx=ev.clientX-ptr.x, dy=ev.clientY-ptr.y; ptr.x=ev.clientX; ptr.y=ev.clientY;
+    if(Math.abs(ev.clientX-ptr.x0)+Math.abs(ev.clientY-ptr.y0)>6) ptr.moved=true;
+    if(!ptr.moved) return;
+    if(ptr.mode==='box'){ drawMarq(ptr.x0,ptr.y0,ev.clientX,ev.clientY,ev.altKey); return; }
+    if(ptr.mode==='orbit') orbit(dx,dy); else if(ptr.mode==='pan') pan(dx,dy); else if(ptr.mode==='zoom') dolly(Math.exp(-(dx-dy)*0.006)); else look(dx,dy);
+  },ev=>{
+    view.classList.remove('pan','zoom','x');
+    $('#marq').style.display='none';
+    if(ptr&&ptr.mode==='box'&&ptr.moved) boxSelect(ptr.x0,ptr.y0,ev.clientX,ev.clientY,ptr.shift,ev.altKey);
+    else if(ptr&&!ptr.moved&&performance.now()-ptr.t<500) pick(ev,ptr.shift);
+    ptr=null;
+  });
+});
+renderer.domElement.addEventListener('wheel',e=>{ e.preventDefault(); if(!IDX) return;
+  if(flyMode){ S.flySpeed*=Math.exp(-e.deltaY*0.002); refreshFieldsLite(); toast('Velocità '+S.flySpeed.toFixed(3)+' m/s'); return; }
+  dolly(Math.exp(e.deltaY*0.0012)); },{passive:false});
+function orbit(dx,dy){ const off=camera.position.clone().sub(target); const sp=new THREE.Spherical().setFromVector3(off); sp.theta-=dx*0.006; sp.phi=clamp(sp.phi-dy*0.006,0.01,Math.PI-0.01); off.setFromSpherical(sp); camera.position.copy(target).add(off); camera.lookAt(target); dirty=true; }
+function pan(dx,dy){ const d=camera.position.distanceTo(target); const k=d*0.0016*(camera.fov/40); const r=new THREE.Vector3().setFromMatrixColumn(camera.matrix,0), u=new THREE.Vector3().setFromMatrixColumn(camera.matrix,1); const mv=r.multiplyScalar(-dx*k).add(u.multiplyScalar(dy*k)); camera.position.add(mv); target.add(mv); dirty=true; }
+function dolly(f){ const off=camera.position.clone().sub(target); const d=off.length(); const nd=d*f; const MIN=0.004;
+  if(nd<MIN&&f<1){ const dir=off.normalize().negate(); const push=(1-f)*0.04; camera.position.addScaledVector(dir,push); target.addScaledVector(dir,push); }
+  else camera.position.copy(target).addScaledVector(off.normalize(),Math.max(nd,MIN)); camera.lookAt(target); dirty=true; }
+function look(dx,dy){ const off=target.clone().sub(camera.position); const d=off.length(); const sp=new THREE.Spherical().setFromVector3(off); sp.theta-=dx*0.004; sp.phi=clamp(sp.phi+dy*0.004,0.01,Math.PI-0.01); off.setFromSpherical(sp); target.copy(camera.position).add(off.setLength(d)); camera.lookAt(target); dirty=true; }
+function setView(d){ const dist=camera.position.distanceTo(target); camera.position.copy(target).addScaledVector(new THREE.Vector3(...d).normalize(),dist); camera.lookAt(target); dirty=true; }
+function homeView(){ target.set(S.table.length?0.35:0,0.87,0); camera.position.set(1.3,1.35,2.9); camera.lookAt(target); dirty=true; }
+function drawMarq(x0,y0,x1,y1,sub){ const r=view.getBoundingClientRect(); const q=$('#marq'); q.style.display='block'; q.classList.toggle('sub',!!sub);
+  q.style.left=(Math.min(x0,x1)-r.left)+'px'; q.style.top=(Math.min(y0,y1)-r.top)+'px'; q.style.width=Math.abs(x1-x0)+'px'; q.style.height=Math.abs(y1-y0)+'px'; }
+function boxSelect(x0,y0,x1,y1,add,sub){
+  const r=renderer.domElement.getBoundingClientRect(); const ax=Math.min(x0,x1), bx=Math.max(x0,x1), ay=Math.min(y0,y1), by=Math.max(y0,y1);
+  const v=new THREE.Vector3(); const got=[];
+  for(const m of meshes){ if(!m||!m.visible||m.material.opacity<0.003) continue; const ud=m.userData; if(S.hidden.has(ud.id)) continue;
+    v.copy(ud.c).add(m.position); if(S.clip.on&&clipPlane.distanceToPoint(v)<0) continue;
+    v.project(camera); if(v.z<-1||v.z>1) continue;
+    const sx=r.left+(v.x+1)/2*r.width, sy=r.top+(1-v.y)/2*r.height; if(sx>=ax&&sx<=bx&&sy>=ay&&sy<=by) got.push(m); }
+  if(sub){ for(const m of got) selected.delete(m); applyAll(); refreshSel(); toast('Tolti '+got.length+' pezzi'); return; }
+  if(!add) selected.clear(); for(const m of got) selected.add(m); applyAll(); refreshSel();
+  toast(got.length?`${got.length} pezzi presi · ${selected.size} selezionati`:'Nel riquadro non c’è niente di visibile');
+}
+function setBox(on){ boxMode=on; $('#bBox').classList.toggle('on',on); view.classList.toggle('box',on); }
+function setPickC(on){ pickCenter=on; $('#bPickC').classList.toggle('on',on); view.classList.toggle('pickc',on); if(on) toast('Clicca sul corpo: lì sarà il centro dell’esplosione'); }
+$('#bBox').onclick=()=>setBox(!boxMode); $('#bPickC').onclick=()=>setPickC(!pickCenter);
+function pick(e,add){
+  const r=renderer.domElement.getBoundingClientRect(); const v=new THREE.Vector2(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
+  ray.setFromCamera(v,camera);
+  const cand=meshes.filter(m=>m&&m.visible&&(selected.has(m)||m.material.opacity>0.04));
+  const hits=ray.intersectObjects(cand,false).filter(h=>!S.clip.on||clipPlane.distanceToPoint(h.point)>=0);
+  if(pickCenter){ pushUndo(); let p; if(hits.length) p=hits[0].point; else { const pl=new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()),target); p=new THREE.Vector3(); ray.ray.intersectPlane(pl,p)||p.copy(target); }
+    S.rx.c=p.toArray().map(x=>+x.toFixed(4)); S.rx.on=true; setPickC(false); applyAll(); refreshUI(); toast('Centro fissato'+(hits.length?' su '+IDX.parts[hits[0].object.userData.pi].name:'')); return; }
+  if(hits.length) selectMeshes([hits[0].object],add); else if(!add) selectMeshes([],false);
+}
+function setFly(on){ flyMode=on; $('#mode').textContent=on?'VOLO LIBERO · WASD QE':'ORBITA'; $('#mode').classList.toggle('fly',on); $('#bFly').classList.toggle('on',on); view.classList.toggle('fly',on);
+  if(on){ const off=target.clone().sub(camera.position); target.copy(camera.position).add(off.setLength(Math.min(off.length(),0.05))); } }
+$('#bFly').onclick=()=>setFly(!flyMode); $('#bEnter').onclick=enterSel;
+
+/* ===================== fotogrammi chiave (a canali) ===================== */
+const allCh=()=>Object.fromEntries(CH.map(c=>[c[0],true]));
+function capture(t){ return {t,ch:allCh(),cam:camera.position.toArray(),tgt:target.toArray(),fov:S.fov,explode:S.explode,master:S.master,fog:S.fog,light:S.light,lamp:S.lamp,clip:{...S.clip},sys:JSON.parse(JSON.stringify(S.sys)),parts:JSON.parse(JSON.stringify(S.parts)),table:[...S.table],hidden:[...S.hidden],rx:JSON.parse(JSON.stringify(S.rx)),look:{...S.look},ease:'morbido'}; }
+function addKey(k,silent){ const i=S.keys.findIndex(x=>Math.abs(x.t-k.t)<0.04); if(i>=0){ k.ease=S.keys[i].ease; k.ch=S.keys[i].ch||k.ch; S.keys[i]=k; } else S.keys.push(k); S.keys.sort((a,b)=>a.t-b.t); selKey=S.keys.indexOf(k); if(k.t>S.duration) S.duration=Math.ceil(k.t+1); if(!silent) toast(i>=0?'Chiave sostituita':'Chiave aggiunta a '+k.t.toFixed(2)+' s'); }
+function keyNow(){ if(!IDX) return; pushUndo(); addKey(capture(+playhead.toFixed(3))); refreshUI(); }
+$('#bKey').onclick=keyNow;
+const EASE={lineare:u=>u,morbido:u=>u*u*(3-2*u),entrata:u=>u*u*u,uscita:u=>1-Math.pow(1-u,3),scatto:u=>u<1?0:1};
+const EASETIP={lineare:'Velocità costante.',morbido:'Parte piano, accelera, frena. Il default da drone.',entrata:'Parte lenta e arriva lanciata.',uscita:'Parte lanciata e frena dolcemente.',scatto:'Resta fermo, poi salta. Un taglio di montaggio.'};
+function crv(K,i,f,u){ // Catmull-Rom centripeta
+  const n=K.length; const P=j=>K[clamp(j,0,n-1)][f];
+  const p1=P(i), p2=P(Math.min(i+1,n-1));
+  const p0=i>0?P(i-1):p1.map((v,a)=>2*v-p2[a]), p3=i+2<n?P(i+2):p2.map((v,a)=>2*v-p1[a]);
+  const dd=(a,b)=>Math.max(1e-5,Math.sqrt(Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])));
+  const t0=0,t1=dd(p0,p1),t2=t1+dd(p1,p2),t3=t2+dd(p2,p3); const t=t1+(t2-t1)*u;
+  return [0,1,2].map(a=>{ const A1=((t1-t)*p0[a]+(t-t0)*p1[a])/(t1-t0), A2=((t2-t)*p1[a]+(t-t1)*p2[a])/(t2-t1), A3=((t3-t)*p2[a]+(t-t2)*p3[a])/(t3-t2);
+    const B1=((t2-t)*A1+(t-t0)*A2)/(t2-t0), B2=((t3-t)*A2+(t-t1)*A3)/(t3-t1); return ((t2-t)*B1+(t-t1)*B2)/(t2-t1); });
+}
+function seg(ch,t){ const L=S.keys.filter(k=>(!k.ch||k.ch[ch]!==false)&&(ch!=='look'||k.look)); if(!L.length) return null;
+  let i=0; while(i<L.length-1&&L[i+1].t<=t) i++; const a=L[i], b=L[Math.min(i+1,L.length-1)];
+  let u=(b===a||t<=a.t)?0:clamp((t-a.t)/(b.t-a.t),0,1); u=(EASE[a.ease]||EASE.morbido)(u); return {L,i,a,b,u}; }
+function evaluate(t){
+  if(!S.keys.length) return; let g;
+  if(g=seg('cam',t)){ const {L,i,a,b,u}=g; camera.position.fromArray(crv(L,i,'cam',u)); target.fromArray(crv(L,i,'tgt',u)); camera.lookAt(target); S.fov=lerp(a.fov,b.fov,u); }
+  if(g=seg('layers',t)){ const {a,b,u}=g; S.master=lerp(a.master??1,b.master??1,u);
+    const sys={}; for(const [k] of SYS){ const ea=sysEff(k,a.sys), eb=sysEff(k,b.sys); const e=lerp(ea,eb,u); sys[k]={v:e>0.003,o:e>0.003?e:Math.max((a.sys[k]||{}).o||0.2,(b.sys[k]||{}).o||0.2)}; } S.sys=sys; }
+  if(g=seg('clip',t)){ const {a,b,u}=g; S.clip={...a.clip,pos:lerp(a.clip.pos,a.clip.axis===b.clip.axis?b.clip.pos:a.clip.pos,u)}; }
+  if(g=seg('look',t)){ const {a,b,u}=g; const A=a.look, B=b.look||a.look; S.look={mode:u<1?A.mode:B.mode,fill:lerp(A.fill||0,B.fill||0,u)}; }
+  if(g=seg('explode',t)){ const {a,b,u}=g; S.explode=lerp(a.explode,b.explode,u);
+    const ra=a.rx, rb=b.rx||a.rx; if(ra){ const L=k=>lerp(ra[k],rb[k]??ra[k],u);
+      S.rx={...ra,c:ra.c.map((v,i)=>lerp(v,(rb.c||ra.c)[i],u)),r:L('r'),force:L('force'),fall:L('fall'),prog:L('prog'),delay:L('delay'),chaos:L('chaos'),spin:L('spin'),curve:L('curve'),
+        on:u<1?(ra.on||rb.on):rb.on, only:(ra.only&&ra.only.length?ra.only:rb.only)||[]}; } }
+  if(g=seg('light',t)){ const {a,b,u}=g; S.fog=lerp(a.fog,b.fog,u); S.light=lerp(a.light,b.light,u); S.lamp=lerp(a.lamp||0,b.lamp||0,u); }
+  if(g=seg('parts',t)){ const {a,b,u}=g; const pa=a.parts||{}, pb=b.parts||{}; const ids=new Set([...Object.keys(pa),...Object.keys(pb)]); const np={};
+    for(const id of ids){ const A=pa[id]||{}, B=pb[id]||{}; const m=byId.get(id); const sys=m?m.userData.sys:null; const o={};
+      if(A.o!=null||B.o!=null) o.o=lerp(A.o!=null?A.o:sysEff(sys,a.sys||S.sys),B.o!=null?B.o:sysEff(sys,b.sys||S.sys),u);
+      const x=lerp(A.x||0,B.x||0,u); if(x) o.x=x; const e=lerp(A.e||0,B.e||0,u); if(e){ o.e=e; o.a=B.a||A.a; } const rr=u<1?A.r:B.r; if(rr) o.r=rr; np[id]=o; }
+    S.parts=np; const tb=[...(a.table||[])]; for(const id of (b.table||[])) if(!tb.includes(id)) tb.push(id); S.table=tb; S.hidden=new Set(a.hidden||[]); }
+  applyAll();
+}
+function setPlayhead(t,doEval=true){ playhead=clamp(t,0,S.duration); if(doEval&&S.keys.length) evaluate(playhead); refreshTime(); drawTL(); refreshFieldsLite(); refreshLayers(); }
+function togglePlay(){ if(!S.keys.length){toast('Prima aggiungi qualche chiave (K), o scegli un volo dalla libreria');return} playing=!playing; $('#bPlay').textContent=playing?'❚❚':'▶'; if(playing&&flyMode) setFly(false); }
+$('#bPlay').onclick=togglePlay;
+function jumpKey(dir){ if(!S.keys.length) return; const K=S.keys; let j; if(dir>0){ j=K.findIndex(k=>k.t>playhead+0.001); if(j<0) j=0; } else { j=-1; for(let q=K.length-1;q>=0;q--) if(K[q].t<playhead-0.001){j=q;break} if(j<0) j=K.length-1; } selKey=j; setPlayhead(K[j].t); refreshKeyPanel(); }
+$('#bPrev').onclick=()=>jumpKey(-1); $('#bNext').onclick=()=>jumpKey(1);
+$('#bUndo').onclick=undo; $('#bRedo').onclick=redo;
+function updateKey(){ if(selKey<0) {toast('Seleziona una chiave');return} pushUndo(); const old=S.keys[selKey]; const k=capture(old.t); k.ease=old.ease; k.ch=old.ch||allCh(); S.keys[selKey]=k; refreshUI(); toast('Chiave aggiornata con la vista attuale'); }
+function delKey(){ if(selKey<0) return; pushUndo(); S.keys.splice(selKey,1); selKey=-1; refreshUI(); toast('Chiave eliminata'); }
+function refreshKeyPanel(){
+  const box=$('#keyInfo'); keyFieldUpd=null;
+  if(selKey<0||!S.keys[selKey]){ box.className='empty'; box.innerHTML='Nessuna chiave selezionata. Clicca un rombo nella timeline.'; return; }
+  const k=S.keys[selKey]; if(!k.ch) k.ch=allCh(); box.className=''; box.innerHTML='';
+  field(box,{temp:'key',label:'Tempo s',tip:'Quando cade questa chiave.',get:()=>S.keys[selKey]?S.keys[selKey].t:0,set:v=>{const kk=S.keys[selKey]; kk.t=Math.max(0,v); S.keys.sort((a,b)=>a.t-b.t); selKey=S.keys.indexOf(kk);},step:0.01});
+  const c=document.createElement('div'); c.className='row'; c.innerHTML='<span style="color:var(--dim);font-size:12px;width:100%">Cosa anima questa chiave</span>';
+  for(const [id,lab,col] of CH){ const s=document.createElement('span'); s.className='chip'+(k.ch[id]!==false?' on':''); s.style.cssText=k.ch[id]!==false?`background:${col};border-color:${col}`:''; s.textContent=lab;
+    s.dataset.tip=`<b>${lab}</b> Acceso: questa chiave guida ${({cam:'camera e campo visivo',layers:'strati e opacità generale',clip:'il piano di sezione',explode:'l’esplosione generale e quella radiale (centro, raggio, progresso, ritardo…)',parts:'opacità, esplosione ed estrazione dei singoli pezzi (anche mille selezionati insieme), il tavolo e i nascosti',light:'nebbia, luce ed endoscopio',look:'la resa di tutto il corpo (argilla, wireframe, raggi X…: scatta quando arriva la chiave) e il riempimento del wire frontale'})[id]}. Spento: quel canale la ignora e passa da una chiave all’altra senza fermarsi qui.`;
+    s.onclick=()=>{ pushUndo(); k.ch[id]=k.ch[id]===false; refreshKeyPanel(); drawTL(); }; c.append(s); }
+  box.append(c);
+  const e=document.createElement('div'); e.className='row ease'; e.innerHTML='<span style="color:var(--dim);font-size:12px;width:100%">Andatura verso la chiave dopo</span>';
+  for(const n of Object.keys(EASE)){ const b=document.createElement('button'); b.textContent=n; b.className=k.ease===n?'on':''; b.dataset.tip=`<b>${n}</b> ${EASETIP[n]}`; b.onclick=()=>{pushUndo(); k.ease=n; refreshKeyPanel(); drawTL();}; e.append(b); }
+  box.append(e);
+  const r=document.createElement('div'); r.className='row'; r.innerHTML='<button data-tip="Sovrascrive la chiave con vista e parametri attuali (i canali restano quelli scelti)." data-k="U">Aggiorna da vista</button><button data-tip="Porta la testina su questa chiave." data-k="↵">Vai</button><button data-tip="Elimina questa chiave." data-k="⌫">Elimina</button>';
+  const [b1,b2,b3]=r.querySelectorAll('button'); b1.onclick=updateKey; b2.onclick=()=>setPlayhead(k.t); b3.onclick=delKey; box.append(r);
+}
+
+/* ===================== geometria per i voli ===================== */
+function centerline(m,n=28){
+  const pos=m.geometry.attributes.position.array; const b=m.geometry.boundingBox; const s=b.getSize(new THREE.Vector3()).toArray(); const mn=b.min.toArray();
+  const ax=s.indexOf(Math.max(...s)); const acc=Array.from({length:n},()=>[0,0,0,0]);
+  for(let i=0;i<pos.length;i+=3){ const k=clamp(Math.floor((pos[i+ax]-mn[ax])/s[ax]*n),0,n-1); const a=acc[k]; a[0]+=pos[i];a[1]+=pos[i+1];a[2]+=pos[i+2];a[3]++; }
+  let pts=acc.filter(a=>a[3]).map(a=>new THREE.Vector3(a[0]/a[3],a[1]/a[3],a[2]/a[3]));
+  for(let it=0;it<2;it++) pts=pts.map((p,i)=>i===0||i===pts.length-1?p:p.clone().add(pts[i-1]).add(pts[i+1]).multiplyScalar(1/3));
+  return pts;
+}
+function pilot(){
+  if(selected.size!==1){toast('Seleziona un pezzo solo (un tubo, idealmente), poi J');return}
+  const m=[...selected][0]; let pts=centerline(m).map(p=>p.add(m.position));
+  if(pts.length<3){toast('Pezzo troppo piccolo per un volo');return}
+  if(camera.position.distanceTo(pts[pts.length-1])<camera.position.distanceTo(pts[0])) pts.reverse();
+  pushUndo(); const N=Math.min(7,pts.length-1), step=1.6; let t=playhead;
+  if(!S.keys.some(k=>Math.abs(k.t-t)<0.04)) addKey(capture(+t.toFixed(3)),true);
+  const base=capture(0); base.lamp=Math.max(base.lamp,0.02); base.fov=Math.max(base.fov,60);
+  for(let j=0;j<=N;j++){ const idx=Math.round(j/N*(pts.length-1)); const p=pts[idx];
+    const tg=idx+2<pts.length?pts[idx+2]:p.clone().add(p.clone().sub(pts[idx-1]).setLength(0.02));
+    addKey({...JSON.parse(JSON.stringify(base)),t:+(t+step*(j+1)).toFixed(3),cam:p.toArray(),tgt:tg.toArray()},true); }
+  S.duration=Math.max(S.duration,Math.ceil(t+step*(N+1)+1)); refreshUI(); toast(`Pilota automatico: ${N+1} chiavi dentro ${IDX.parts[m.userData.pi].name}`);
+}
+$('#bPilot').onclick=pilot;
+
+/* ===================== libreria voli ===================== */
+const P=name=>{ const i=IDX.parts.findIndex(p=>p.name===name); return i>=0?meshes[i]:null; };
+const grp=g=>(groupMap.get(g)||[]).map(i=>meshes[i]).filter(Boolean);
+const where=f=>meshes.filter(m=>m&&f(IDX.parts[m.userData.pi],m));
+function boxOf(list){ const b=new THREE.Box3(); for(const m of list) b.union(m.geometry.boundingBox); return b; }
+const v3=a=>a.toArray?a.toArray():a;
+function mk(t,o,ch){ const k={t,ch:ch?Object.fromEntries(CH.map(([c])=>[c,ch.includes(c)])):allCh(),cam:v3(o.cam||[1.3,1.35,2.9]),tgt:v3(o.tgt||[0,0.87,0]),fov:o.fov??40,explode:o.explode??0,master:o.master??1,fog:o.fog??0,light:o.light??1,lamp:o.lamp??0,
+  clip:{on:false,axis:'y',pos:1,flip:false,...(o.clip||{})},sys:o.sys||sysAll(0.2),parts:o.parts||{},table:o.table||[],hidden:o.hidden||[],rx:{...defRx(),...(o.rx||{})},look:{...defLook(),...(o.look||{})},ease:o.ease||'morbido'}; return k; }
+function orbitKeys(c,r,h,t0,t1,a0,a1,n,o={},ch){ const K=[]; for(let j=0;j<=n;j++){ const a=a0+(a1-a0)*j/n; K.push(mk(t0+(t1-t0)*j/n,{...o,cam:[c.x+Math.sin(a)*r,c.y+h,c.z+Math.cos(a)*r],tgt:c.toArray(),ease:'lineare'},ch)); } return K; }
+function tubePath(names){ let all=[]; for(const n of names){ const m=typeof n==='string'?P(n):n; if(!m) continue; let pts=centerline(m,24); if(all.length){ const e=all[all.length-1]; if(e.distanceTo(pts[pts.length-1])<e.distanceTo(pts[0])) pts.reverse(); } else if(pts[0].y<pts[pts.length-1].y) pts.reverse(); all=all.concat(pts); } return all; }
+function flyPath(pts,t0,dt,o){ const K=[]; const step=Math.max(1,Math.floor(pts.length/12)); const idx=[]; for(let i=0;i<pts.length;i+=step) idx.push(i); if(idx[idx.length-1]!==pts.length-1) idx.push(pts.length-1);
+  idx.forEach((i,j)=>{ const p=pts[i]; const q=pts[Math.min(i+3,pts.length-1)]; const tg=i+3<pts.length?q:p.clone().add(p.clone().sub(pts[Math.max(0,i-1)]).setLength(0.03)); K.push(mk(t0+j*dt,{...o,cam:p,tgt:tg,ease:'lineare'})); }); return K; }
+const GLASS=(over)=>sysAll(0.12,over);
+const PRESETS=[
+ ['Bocca → stomaco','Dalla faccia, giù per l’esofago, dentro lo stomaco.',()=>{
+   const oe=P('Oesophagus'), st=P('Stomach'); if(!oe||!st) return null; let pts=tubePath([oe]); const top=pts[0], sc=st.userData.c;
+   const A=sysAll(1,{fascia:0}), B=sysAll(0.15,{integumentary:0.12,skeletal:0.45,digestive:1}), C=sysAll(0.1,{integumentary:0,muscular:0,fascia:0,skeletal:0.18,arterial:0.45,venous:0.25,digestive:1,cardiac:0.5,respiratory:0.35});
+   const K=[mk(0,{cam:[0.55,1.6,1.45],tgt:[0,1.47,0],sys:A}),mk(3.2,{cam:[0,1.53,0.32],tgt:[0,1.5,0.02],sys:B}),mk(5.6,{cam:[top.x,top.y+0.05,top.z+0.03],tgt:top,sys:C,fov:62,lamp:0.012,fog:4})];
+   const tail=flyPath(pts,7.2,0.75,{sys:C,fov:72,lamp:0.02,fog:9}); K.push(...tail); const tl=tail[tail.length-1].t;
+   K.push(mk(tl+2,{cam:sc.clone().add(new THREE.Vector3(-0.02,0.015,0)),tgt:sc.clone().add(new THREE.Vector3(0.04,-0.02,0.02)),sys:C,fov:80,lamp:0.03,fog:6}));
+   K.push(mk(tl+5,{cam:[0.42,1.32,0.62],tgt:sc,sys:C,explode:0.18})); return {duration:Math.ceil(tl+6),keys:K}; }],
+ ['Spogliarello anatomico','Giro completo mentre cadono pelle, muscoli, scheletro.',()=>{
+   const c=new THREE.Vector3(0,0.9,0); const K=orbitKeys(c,2.7,0.3,0,20,0,Math.PI*2,8,{},['cam']);
+   const L=(t,s)=>mk(t,{sys:s},['layers']);
+   K.push(L(0,sysAll(1,{fascia:0})),L(3,sysAll(1,{fascia:0})),L(6,sysAll(1,{integumentary:0,fascia:0})),L(10,sysAll(1,{integumentary:0,muscular:0.06,fascia:0})),L(14,sysAll(0.08,{skeletal:0.15,digestive:1,respiratory:1,cardiac:1,arterial:1,venous:1,urinary:1,nervous:0.5})),L(17,sysAll(0.08,{skeletal:0.15,digestive:1,respiratory:1,cardiac:1,arterial:1,venous:1,urinary:1,nervous:0.5})),L(20,sysAll(1,{fascia:0})));
+   return {duration:20,keys:K}; }],
+ ['Giro di vetro','Tutto al 15%, cuore e vasi accesi, rotazione lenta.',()=>{ const c=new THREE.Vector3(0,0.95,0); return {duration:24,keys:orbitKeys(c,2.5,0.2,0,24,0,Math.PI*2,8,{sys:sysAll(0.15,{arterial:1,venous:0.8,cardiac:1})})}; }],
+ ['Lama assiale','Un piano orizzontale affetta il corpo dalla testa ai piedi.',()=>{ const s=sysAll(1,{fascia:0}); const o={cam:[1.4,1.3,1.9],tgt:[0,0.9,0],sys:s};
+   return {duration:14,keys:[mk(0,{...o,clip:{on:true,axis:'y',pos:1.78}}),mk(7,{...o,cam:[1.2,0.9,1.6],clip:{on:true,axis:'y',pos:0.9}}),mk(13,{...o,cam:[1.4,0.5,1.9],tgt:[0,0.4,0],clip:{on:true,axis:'y',pos:0.02}}),mk(14,{...o,clip:{on:true,axis:'y',pos:1.78},ease:'scatto'})]}; }],
+ ['Lama sagittale','Taglio da sinistra a destra, visto di fianco.',()=>{ const s=sysAll(1,{fascia:0}); const o={cam:[2.3,1.0,0.6],tgt:[0,0.9,0],sys:s};
+   return {duration:12,keys:[mk(0,{...o,clip:{on:true,axis:'x',pos:0.36}}),mk(6,{...o,clip:{on:true,axis:'x',pos:0}}),mk(12,{...o,clip:{on:true,axis:'x',pos:-0.36}})]}; }],
+ ['Lama coronale','Taglio dal davanti al dietro, visto di fronte.',()=>{ const s=sysAll(1,{fascia:0}); const o={cam:[0.5,1.0,2.6],tgt:[0,0.9,0],sys:s};
+   return {duration:12,keys:[mk(0,{...o,clip:{on:true,axis:'z',pos:0.16}}),mk(6,{...o,clip:{on:true,axis:'z',pos:0}}),mk(12,{...o,clip:{on:true,axis:'z',pos:-0.15}})]}; }],
+ ['Big Bang','Il corpo esplode e si ricompone mentre la camera gira.',()=>{ const c=new THREE.Vector3(0,0.9,0); const K=orbitKeys(c,3.2,0.4,0,16,0,Math.PI*2,8,{sys:sysAll(1,{fascia:0,integumentary:0.3})},['cam','layers']);
+   K.push(mk(0,{explode:0},['explode']),mk(2,{explode:0},['explode']),mk(8,{explode:1.1},['explode']),mk(14,{explode:0},['explode'])); return {duration:16,keys:K}; }],
+ ['Nell’aorta','Dentro l’arteria più grande: arco, torace, addome.',()=>{ const pts=tubePath(['Ascending aorta','Aortic arch','Thoracic aorta','Abdominal aorta']); if(pts.length<4) return null;
+   const s=GLASS({arterial:0.7,cardiac:0.6,skeletal:0.2}); const o={sys:s,fov:78,lamp:0.02,fog:10};
+   const K=[mk(0,{cam:[0.6,1.45,1.1],tgt:pts[0],sys:s})]; const f=flyPath(pts,3,0.9,o); K.push(...f); const tl=f[f.length-1].t; K.push(mk(tl+3,{cam:[0.6,0.95,1.2],tgt:pts[pts.length-1],sys:s}));
+   return {duration:Math.ceil(tl+4),keys:K}; }],
+ ['Trachea → bronchi','Giù per la trachea fino al bronco destro.',()=>{ const tr=P('Trachea'); if(!tr) return null; const br=where(p=>/right main bronchus/i.test(p.name))[0]; const pts=tubePath([tr,br].filter(Boolean));
+   const s=GLASS({respiratory:0.7,skeletal:0.2,cardiac:0.4,arterial:0.4}); const o={sys:s,fov:75,lamp:0.02,fog:9};
+   const K=[mk(0,{cam:[0.5,1.55,1.0],tgt:pts[0],sys:s})]; const f=flyPath(pts,3,0.9,o); K.push(...f); const tl=f[f.length-1].t; K.push(mk(tl+3,{cam:[-0.5,1.3,0.9],tgt:[0,1.25,0],sys:s}));
+   return {duration:Math.ceil(tl+4),keys:K}; }],
+ ['Cuore in primo piano','Giro stretto attorno al cuore, il resto è fantasma.',()=>{ const h=grp('Heart'); if(!h.length) return null; const b=boxOf(h); const c=b.getCenter(new THREE.Vector3()); const r=b.getSize(new THREE.Vector3()).length()*1.6;
+   return {duration:16,keys:orbitKeys(c,r,r*0.2,0,16,0,Math.PI*2,8,{sys:sysAll(0.05,{cardiac:1,arterial:0.7,venous:0.5,respiratory:0.1})})}; }],
+ ['Cervello','La testa si svuota, resta il sistema nervoso.',()=>{ const br=grp('Brain'); const b=br.length?boxOf(br):new THREE.Box3(new THREE.Vector3(-0.08,1.55,-0.1),new THREE.Vector3(0.08,1.72,0.08)); const c=b.getCenter(new THREE.Vector3()); const r=b.getSize(new THREE.Vector3()).length()*1.5;
+   const K=orbitKeys(c,r,r*0.25,0,16,0,Math.PI*2,8,{},['cam']); K.push(mk(0,{sys:sysAll(1,{fascia:0})},['layers']),mk(4,{sys:sysAll(0.03,{nervous:1,skeletal:0.15,arterial:0.4})},['layers']),mk(16,{sys:sysAll(0.03,{nervous:1,skeletal:0.15,arterial:0.4})},['layers'])); return {duration:16,keys:K}; }],
+ ['Circolazione','Solo vasi e cuore: dalla punta dei piedi alla testa.',()=>{ const s=sysAll(0.03,{arterial:1,venous:1,cardiac:1});
+   return {duration:14,keys:[mk(0,{cam:[0.5,0.15,1.0],tgt:[0,0.15,0],sys:s}),mk(5,{cam:[-0.7,0.7,1.0],tgt:[0,0.7,0],sys:s}),mk(9,{cam:[0.6,1.25,0.9],tgt:[0,1.25,0],sys:s}),mk(14,{cam:[0,1.65,0.8],tgt:[0,1.6,0],sys:s})]}; }],
+ ['Rete nervosa','Il sistema nervoso da solo, a figura intera.',()=>{ const c=new THREE.Vector3(0,0.95,0); return {duration:20,keys:orbitKeys(c,2.3,0.1,0,20,0,Math.PI*2,8,{sys:sysAll(0.02,{nervous:1,skeletal:0.06})})}; }],
+ ['Tavolo di sezione','Gli organi escono uno a uno e si posano sul tavolo.',()=>{
+   const vol=m=>{const s=m.userData.size; return s.x*s.y*s.z}; const pick=[...grp('Lungs'),...grp('Heart'),...grp('Liver')]; const extra=['Stomach','Spleen','Kidney (left)','Kidney (right)','Transverse colon','Duodenum'].map(P).filter(Boolean);
+   let org=[...new Set([...pick,...extra])].sort((a,b)=>vol(b)-vol(a)).slice(0,14); if(!org.length) return null;
+   const table=org.map(m=>m.userData.id); const s=sysAll(0.25,{digestive:1,respiratory:1,cardiac:1,urinary:1,lymphatic:0.4});
+   const K=[mk(0,{cam:[0.9,1.55,2.4],tgt:[0.5,0.95,0],sys:s},['cam','layers']),mk(org.length*0.9+3,{cam:[1.4,1.4,1.8],tgt:[0.8,0.85,0],sys:s},['cam','layers'])];
+   const parts={}; K.push(mk(0,{parts:{},table},['parts']));
+   org.forEach((m,j)=>{ const t0=1.5+j*0.9; K.push(mk(t0,{parts:JSON.parse(JSON.stringify(parts)),table},['parts'])); parts[m.userData.id]={x:1}; K.push(mk(t0+0.8,{parts:JSON.parse(JSON.stringify(parts)),table},['parts'])); });
+   return {duration:Math.ceil(org.length*0.9+4),keys:K}; }],
+ ['Scheletro esploso','Solo ossa, che si separano e si ritrovano.',()=>{ const c=new THREE.Vector3(0,0.9,0); const K=orbitKeys(c,3,0.3,0,16,0,Math.PI*2,8,{sys:sysAll(0,{skeletal:1,connective:0.3})},['cam','layers']);
+   K.push(mk(0,{explode:0},['explode']),mk(7,{explode:0.7},['explode']),mk(10,{explode:0.7},['explode']),mk(16,{explode:0},['explode'])); return {duration:16,keys:K}; }],
+ ['Dalla testa ai piedi','Discesa frontale ravvicinata, i muscoli svaniscono.',()=>({duration:16,keys:[
+   mk(0,{cam:[0.05,1.68,0.6],tgt:[0,1.62,0],sys:sysAll(1,{fascia:0})}),mk(5,{cam:[0.25,1.25,0.6],tgt:[0,1.2,0],sys:sysAll(1,{integumentary:0.2,fascia:0})}),
+   mk(10,{cam:[-0.2,0.8,0.6],tgt:[0,0.78,0],sys:sysAll(0.2,{skeletal:1,arterial:1,venous:1,nervous:0.8})}),mk(16,{cam:[0.1,0.12,0.6],tgt:[0,0.08,0],sys:sysAll(0.2,{skeletal:1,arterial:1,venous:1,nervous:0.8})})]})],
+ ['La mano','Giro attorno alla mano sinistra: ossa, tendini, vasi.',()=>{ const h=grp('Left hand'); if(!h.length) return null; const b=boxOf(h); const c=b.getCenter(new THREE.Vector3()); const r=b.getSize(new THREE.Vector3()).length()*1.3;
+   return {duration:14,keys:orbitKeys(c,r,r*0.15,0,14,0,Math.PI*2,8,{sys:sysAll(0.15,{skeletal:1,arterial:1,venous:0.7,nervous:0.9,connective:0.6,muscular:0.3,integumentary:0.08})})}; }],
+ ['Occhio','Avvicinamento all’occhio sinistro, poi dentro.',()=>{ const e=where(p=>/eyeball \(left\)/i.test(p.name)); if(!e.length) return null; const b=boxOf(e); const c=b.getCenter(new THREE.Vector3());
+   const s=sysAll(0.08,{nervous:1,sensory:1,skeletal:0.2,arterial:0.6}); return {duration:12,keys:[mk(0,{cam:[0.3,1.62,0.6],tgt:c,sys:sysAll(1,{fascia:0})}),mk(4,{cam:c.clone().add(new THREE.Vector3(0.03,0.01,0.12)),tgt:c,sys:s}),mk(8,{cam:c.clone().add(new THREE.Vector3(-0.06,0.02,0.05)),tgt:c,sys:s}),mk(12,{cam:c.clone().add(new THREE.Vector3(0,0,0.004)),tgt:c.clone().add(new THREE.Vector3(0,0,-0.03)),sys:s,fov:80,lamp:0.01,fog:8})]}; }],
+ ['Metamorfosi','Un giro intero mentre la resa cambia ogni due secondi: argilla, ceramica, wire, raggi X, normali, cartone.',()=>{ const c=new THREE.Vector3(0,0.9,0);
+   const K=orbitKeys(c,2.6,0.25,0,16,0,Math.PI*2,8,{},['cam']); K.push(mk(0,{sys:sysAll(1,{fascia:0})},['layers']));
+   ['normale','argilla','ceramica','wire','wirefront','xray','normali','cartone'].forEach((m,j)=>K.push(mk(j*2,{look:{mode:m,fill:m==='wirefront'?0.15:0},ease:'scatto'},['look'])));
+   return {duration:16,keys:K}; }],
+ ['Lastra con ossa di ceramica','Corpo ai raggi X, scheletro in ceramica: due rese insieme, per pezzo.',()=>{ const c=new THREE.Vector3(0,0.95,0);
+   const parts={}; for(const m of meshes) if(m&&m.userData.sys==='skeletal') parts[m.userData.id]={r:'ceramica'};
+   const K=orbitKeys(c,2.5,0.2,0,18,0,Math.PI*2,8,{sys:sysAll(0.5,{fascia:0,attachments:0,skeletal:1}),look:{mode:'xray'}},['cam','layers','look']);
+   K.push(mk(0,{parts},['parts'])); return {duration:18,keys:K}; }],
+ ['Fil di ferro con lama','Wire frontale con l’interno a gesso, una lama scende dalla testa.',()=>{ const s=sysAll(1,{fascia:0,integumentary:0,muscular:0.3});
+   const o={cam:[0.42,1.62,0.55],tgt:[0,1.5,0],sys:s,look:{mode:'wirefront',fill:0.35}};
+   return {duration:12,keys:[mk(0,{...o,clip:{on:true,axis:'y',pos:1.78}}),mk(10,{...o,cam:[0.55,1.38,0.75],tgt:[0,1.25,0],clip:{on:true,axis:'y',pos:1.1}}),mk(12,{...o,cam:[0.55,1.38,0.75],tgt:[0,1.25,0],clip:{on:true,axis:'y',pos:1.1}})]}; }],
+];
+let userLib=[]; try{ userLib=JSON.parse(localStorage.getItem('anatomia-volo-lib')||'[]') }catch(e){}
+function saveLib(){ try{ localStorage.setItem('anatomia-volo-lib',JSON.stringify(userLib)) }catch(e){ toast('Libreria piena: salva qualche volo su file'); } }
+function buildLib(){
+  const box=$('#lib'); box.innerHTML='';
+  const add=(name,desc,star,act,del)=>{ const d=document.createElement('div'); d.className='li'+(curLib===name?' cur':''); d.innerHTML=`<span class="st">${star?'★':'●'}</span><span class="n">${name}</span>`; d.dataset.tip=`<b>${name}</b> ${desc}<br><span style="color:var(--faint)">Clic: carica e parte. ⌘Z per tornare al tuo volo.</span>`;
+    d.onclick=e=>{ if(e.target.closest('.del')) return; act(); }; if(del){ const x=document.createElement('button'); x.className='del'; x.textContent='×'; x.dataset.tip='Elimina dalla libreria (clicca due volte)'; x.onclick=()=>{ if(x.classList.contains('arm')){ del(); } else { x.classList.add('arm'); x.textContent='elimina?'; setTimeout(()=>{x.classList.remove('arm'); x.textContent='×'},2500);} }; d.append(x); } box.append(d); };
+  for(const [name,desc,fn] of PRESETS) add(name,desc,true,()=>loadFlight(name,fn));
+  userLib.forEach((u,i)=>add(u.name,'Volo tuo · '+u.data.keys.length+' chiavi, '+u.data.duration.toFixed(1)+' s.',false,()=>loadFlight(u.name,()=>JSON.parse(JSON.stringify(u.data))),()=>{ userLib.splice(i,1); saveLib(); buildLib(); toast('Eliminato dalla libreria'); }));
+}
+function loadFlight(name,fn){ if(!IDX) return; let r; try{ r=fn(); }catch(e){ console.error(e); r=null; } if(!r){ toast('Mancano i pezzi per questo volo'); return; }
+  pushUndo(); selectMeshes([],false); S.keys=r.keys.sort((a,b)=>a.t-b.t); S.duration=r.duration; S.hidden.clear(); S.parts={}; S.table=[]; S.explode=0; S.rx=defRx(); S.look=defLook(); S.master=1; S.fog=0; S.light=1; S.lamp=0; S.fov=40; S.sys=defaultSys(); S.clip={on:false,axis:'y',pos:1,flip:false}; selKey=-1; if(flyMode) setFly(false);
+  curLib=name; buildLib(); setPlayhead(0); refreshUI(); playing=false; togglePlay(); toast('▶ '+name); }
+$('#bLibSave').onclick=()=>{ if(!S.keys.length){toast('Il volo è vuoto: aggiungi qualche chiave');return}
+  const row=$('#libAdd'); row.innerHTML='<input id="libName" type="text" placeholder="nome del volo, poi Invio">'; const i=$('#libName'); i.focus();
+  i.onkeydown=e=>{ e.stopPropagation(); if(e.key==='Enter'&&i.value.trim()){ userLib.push({name:i.value.trim(),data:{keys:JSON.parse(JSON.stringify(S.keys)),duration:S.duration}}); saveLib(); curLib=i.value.trim(); buildLib(); toast('Salvato in libreria'); resetLibAdd(); } if(e.key==='Escape') resetLibAdd(); };
+  i.onblur=()=>setTimeout(resetLibAdd,150); };
+function resetLibAdd(){ const row=$('#libAdd'); if(!$('#libName')) return; row.innerHTML='<button id="bLibSave" data-tip="<b>Aggiungi alla libreria</b> Salva il volo attuale tra i tuoi, con un nome.">+ Salva il mio volo</button>'; $('#bLibSave').onclick=$('#bLibSave').onclick||null; bindLibSave(); }
+const libSaveHandler=$('#bLibSave').onclick; function bindLibSave(){ $('#bLibSave').onclick=libSaveHandler; }
+
+/* ===================== timeline ===================== */
+const tl=$('#tl'), tx=tl.getContext('2d'); let tlDrag=null;
+const PAD=16; const t2x=t=>PAD+t/S.duration*(tl.clientWidth-2*PAD); const x2t=x=>clamp((x-PAD)/(tl.clientWidth-2*PAD)*S.duration,0,S.duration);
+function drawTL(){
+  const w=tl.clientWidth,h=tl.clientHeight,dpr=devicePixelRatio; if(!w||!h) return; if(tl.width!==w*dpr||tl.height!==h*dpr){tl.width=w*dpr;tl.height=h*dpr}
+  tx.setTransform(dpr,0,0,dpr,0,0); tx.clearRect(0,0,w,h); tx.fillStyle='#0f1217'; tx.fillRect(0,0,w,h);
+  const st=S.duration>60?10:S.duration>20?5:1;
+  tx.font='10px IBM Plex Mono, monospace'; tx.textAlign='center';
+  for(let i=0;i*st/2<=S.duration+1e-6;i++){ const t=i*st/2; const x=t2x(t); const major=i%2===0; tx.strokeStyle=major?'#2c323d':'#1b1f27'; tx.beginPath(); tx.moveTo(x,major?0:6); tx.lineTo(x,h); tx.stroke(); if(major){tx.fillStyle='#5a6271'; tx.fillText(t.toFixed(0)+'s',x,11);} }
+  const y=h/2+2;
+  for(let i=0;i<S.keys.length-1;i++){ const a=S.keys[i],b=S.keys[i+1]; tx.strokeStyle=a.ease==='scatto'?'#5a6271':'#3a4150'; tx.setLineDash(a.ease==='scatto'?[3,4]:[]); tx.lineWidth=2; tx.beginPath(); tx.moveTo(t2x(a.t),y); tx.lineTo(t2x(b.t),y); tx.stroke(); }
+  tx.setLineDash([]); tx.lineWidth=1;
+  S.keys.forEach((k,i)=>{ let x=t2x(k.t), yy=y; const dragging=tlDrag&&tlDrag.key===i; if(dragging) yy+=tlDrag.dy; const rm=dragging&&Math.abs(tlDrag.dy)>40;
+    tx.save(); tx.translate(x,yy); tx.rotate(Math.PI/4); tx.fillStyle=rm?'#ff3d3d55':i===selKey?'#ffc94a':'#c8ced8'; tx.strokeStyle='#0c0e12'; tx.lineWidth=1.5; tx.fillRect(-6,-6,12,12); tx.strokeRect(-6,-6,12,12); tx.restore();
+    const ch=k.ch||allCh(); CH.forEach(([id,,col],j)=>{ if(ch[id]!==false){ tx.fillStyle=col; tx.fillRect(x-9+j*3,yy+12,2,6); } });
+    if(rm){ tx.fillStyle='#ff6a6a'; tx.fillText('lascia per eliminare',x,yy+(tlDrag.dy>0?32:-14)); } });
+  const px=t2x(playhead); tx.strokeStyle='#ff6a3d'; tx.lineWidth=2; tx.beginPath(); tx.moveTo(px,0); tx.lineTo(px,h); tx.stroke(); tx.lineWidth=1;
+  tx.fillStyle='#ff6a3d'; tx.beginPath(); tx.moveTo(px-6,0); tx.lineTo(px+6,0); tx.lineTo(px,8); tx.fill();
+  if(!S.keys.length){ tx.fillStyle='#6a7281'; tx.textAlign='left'; tx.font='12px IBM Plex Sans Condensed, sans-serif'; tx.fillText('Nessuna chiave. Inquadra qualcosa e premi K, oppure scegli un volo dalla libreria (a destra).',PAD+10,y+4); }
+}
+tl.addEventListener('pointerdown',e=>{
+  const r=tl.getBoundingClientRect(); const x=e.clientX-r.left, y=e.clientY-r.top; const yk=r.height/2+2;
+  const hit=S.keys.findIndex(k=>Math.abs(t2x(k.t)-x)<9&&Math.abs(y-yk)<14);
+  if(hit>=0){ selKey=hit; pushUndo(); tlDrag={key:hit,x0:x,y0:y,t0:S.keys[hit].t,dy:0,moved:false}; refreshKeyPanel(); }
+  else { tlDrag={scrub:true}; playing=false; $('#bPlay').textContent='▶'; setPlayhead(x2t(x)); }
+  drawTL();
+  drag(tl,e,ev=>{ const x=ev.clientX-r.left, y=ev.clientY-r.top;
+    if(tlDrag.scrub){ setPlayhead(x2t(x)); return; }
+    const k=S.keys[tlDrag.key]; if(Math.abs(x-tlDrag.x0)>3||Math.abs(y-tlDrag.y0)>3) tlDrag.moved=true;
+    tlDrag.dy=y-tlDrag.y0; k.t=+x2t(t2x(tlDrag.t0)+(x-tlDrag.x0)).toFixed(3); drawTL();
+  },()=>{
+    if(!tlDrag) return;
+    if(!tlDrag.scrub){ const k=S.keys[tlDrag.key];
+      if(Math.abs(tlDrag.dy)>40){ S.keys.splice(tlDrag.key,1); selKey=-1; toast('Chiave eliminata'); }
+      else { S.keys.sort((a,b)=>a.t-b.t); selKey=S.keys.indexOf(k); if(!tlDrag.moved){ hist.pop(); setPlayhead(k.t); } }
+      refreshKeyPanel(); }
+    tlDrag=null; drawTL(); saveLocal();
+  });
+});
+new ResizeObserver(drawTL).observe(tl);
+
+/* ===================== UI refresh ===================== */
+function refreshTime(){ $('#time').textContent=playhead.toFixed(2)+' s'; }
+function refreshFieldsLite(){ fields.forEach(f=>f()); if(keyFieldUpd) keyFieldUpd(); }
+function setSelMode(mode){ if(!selected.size){ toast('Prima seleziona qualcosa'); return; } pushUndo();
+  for(const m of selected){ const id=m.userData.id; if(mode){ (S.parts[id]||(S.parts[id]={})).r=mode; } else if(S.parts[id]){ delete S.parts[id].r; if(!Object.keys(S.parts[id]).length) delete S.parts[id]; } }
+  applyAll(); refreshLook(); toast(mode?MODEL[mode]+' per '+selected.size+' pezzi':'La selezione torna alla resa generale'); }
+function setAllMode(mode){ pushUndo(); S.look.mode=mode; applyAll(); refreshLook(); toast('Resa: '+MODEL[mode]); }
+function selModeOf(){ const s=new Set(); for(const m of selected){ const ov=S.parts[m.userData.id]; s.add(ov&&ov.r||null); } return s.size===1?[...s][0]:'?'; }
+function buildLook(){
+  const mk=(box,sel)=>{ box.innerHTML=''; if(sel){ const b=document.createElement('button'); b.textContent='Come tutto'; b.dataset.m=''; b.dataset.tip='La selezione segue la resa di tutto il corpo.'; b.onclick=()=>setSelMode(null); box.append(b); }
+    for(const [id,lab,tip] of MODES){ const b=document.createElement('button'); b.textContent=lab; b.dataset.m=id; b.dataset.tip=`<b>${lab}</b> ${tip}<br><span style="color:var(--faint)">${sel?'Solo per i pezzi selezionati (canale Pezzi).':'Per tutto il corpo (canale Resa).'}</span>`; b.onclick=()=>sel?setSelMode(id):setAllMode(id); box.append(b); } };
+  mk($('#lookAll'),false); mk($('#lookSel'),true); mk($('#phLook'),true); refreshLook(); }
+function refreshLook(){ const g=S.look.mode, sm=selected.size?selModeOf():'#';
+  document.querySelectorAll('#lookAll button').forEach(b=>b.classList.toggle('on',b.dataset.m===g));
+  document.querySelectorAll('#lookSel button,#phLook button').forEach(b=>{ b.classList.toggle('on',sm!=='#'&&((b.dataset.m===''&&sm===null)||b.dataset.m===sm)); b.disabled=!selected.size; b.style.opacity=selected.size?'':'0.4'; }); }
+field($('#fLook'),{label:'Riempimento wire',tip:'Solo per il wire frontale: 0 = interno invisibile (linee nel buio), 1 = interno color gesso. Animabile (canale Resa).',get:()=>S.look.fill,set:v=>{S.look.fill=v},step:0.004});
+buildLook();
+$('#bRx').onclick=()=>{ pushUndo(); S.rx.on=!S.rx.on; applyAll(); refreshUI(); };
+$('#bRxOnly').onclick=()=>{ pushUndo(); if(S.rx.only.length){ S.rx.only=[]; toast('Esplode tutto ciò che sta nel raggio'); } else { if(!selected.size){ toast('Prima seleziona i pezzi'); hist.pop(); return; } S.rx.only=[...selected].map(m=>m.userData.id); toast('Esplodono solo questi '+S.rx.only.length+' pezzi'); } applyAll(); refreshUI(); };
+$('#bRxGiz').onclick=()=>{ showGiz=!showGiz; applyAll(); refreshUI(); };
+$('#bRxSel').onclick=()=>{ if(!selected.size){ toast('Prima seleziona qualcosa (B per il rettangolo)'); return; } pushUndo();
+  const b=new THREE.Box3(); for(const m of selected) b.union(m.geometry.boundingBox); const c=b.getCenter(new THREE.Vector3());
+  S.rx={...S.rx,on:true,c:c.toArray().map(x=>+x.toFixed(4)),r:+(b.getSize(new THREE.Vector3()).length()/2*1.05+0.01).toFixed(3),only:[...selected].map(m=>m.userData.id),prog:1};
+  if(S.rx.force<0.05) S.rx.force=0.25; applyAll(); refreshUI(); toast('Esplosione radiale sulla selezione: anima il Progresso'); };
+function refreshUI(){
+  refreshFieldsLite(); refreshLayers(); refreshKeyPanel(); refreshTime(); drawTL();
+  $('#bClip').textContent=S.clip.on?'Accesa':'Spenta'; $('#bClip').classList.toggle('on',S.clip.on); $('#bFlip').classList.toggle('on',S.clip.flip);
+  refreshLook();
+  $('#bRx').textContent=S.rx.on?'Accesa':'Spenta'; $('#bRx').classList.toggle('on',S.rx.on);
+  $('#bRxOnly').classList.toggle('on',S.rx.only.length>0); $('#bRxOnly').textContent=S.rx.only.length?('Solo '+S.rx.only.length+' pezzi'):'Solo selezione'; $('#bRxGiz').classList.toggle('on',showGiz);
+  document.querySelectorAll('#axes button').forEach(b=>b.classList.toggle('on',S.clip.on&&b.dataset.axis===S.clip.axis));
+}
+function hudText(){ const d=camera.position.distanceTo(target); const sel=selected.size?` · <b>${selName()}</b>`:''; const tb=S.table.length?` · tavolo: ${S.table.length}`:'';
+  return `camera ${camera.position.toArray().map(v=>v.toFixed(3)).join(' ')} · dist ${d.toFixed(3)} m${sel}${tb}`; }
+let toastT=0; function toast(s){ const t=$('#toast'); t.textContent=s; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),1800); }
+
+/* ===================== file ===================== */
+function download(name,blob){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); }
+function saveFlight(){ download('volo-'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.json',new Blob([JSON.stringify({app:'anatomia-volo',version:VERSION,...JSON.parse(snap())},null,1)],{type:'application/json'})); toast('Volo salvato'); }
+$('#bSave').onclick=saveFlight; $('#bOpen').onclick=()=>$('#fFlight').click();
+$('#fFlight').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; try{ const o=JSON.parse(await f.text()); if(!o.keys) throw 0; pushUndo(); delete o.app; delete o.version; restore(JSON.stringify({...JSON.parse(snap()),...o})); setPlayhead(0); toast('Volo aperto: '+o.keys.length+' chiavi'); }catch(err){ toast('Questo non sembra un volo'); } e.target.value=''; };
+function shot(){ renderScene(); renderer.domElement.toBlob(b=>download('anatomia-'+Date.now()+'.png',b)); toast('Foto salvata'); }
+$('#bShot').onclick=shot;
+
+/* ===================== video ===================== */
+const V={w:1920,h:1080,fps:30,mbps:16,from:0,to:0};
+const VRES=[['1080p',1920,1080],['720p',1280,720],['4K',3840,2160],['Quadrato',1080,1080],['Verticale',1080,1920],['Vista attuale',0,0]];
+let vCancel=false;
+function vBuild(){
+  const rr=$('#vRes'); rr.innerHTML=''; for(const [n,w,h] of VRES){ const b=document.createElement('button'); b.textContent=n;
+    b.dataset.tip=w?`${w} × ${h} pixel`:'Le proporzioni della vista che hai ora, a piena risoluzione dello schermo.'; b.onclick=()=>{ if(w){V.w=w;V.h=h}else{const r=view.getBoundingClientRect(); V.w=Math.round(r.width*devicePixelRatio); V.h=Math.round(r.height*devicePixelRatio)} vBuild(); }; b.className=(V.w===w&&V.h===h)?'on':''; rr.append(b); }
+  const fr=$('#vFps'); fr.innerHTML=''; for(const f of [24,25,30,50,60]){ const b=document.createElement('button'); b.textContent=f; b.className=V.fps===f?'on':''; b.onclick=()=>{V.fps=f; vBuild()}; fr.append(b); }
+  vInfo();
+}
+const vNo=()=>{};
+field($('#vF'),{label:'Larghezza px',tip:'Larghezza del video (arrotondata a un numero pari).',get:()=>V.w,set:v=>{V.w=Math.max(16,Math.round(v))},step:4,dec:0,undo:vNo});
+field($('#vF'),{label:'Altezza px',tip:'Altezza del video.',get:()=>V.h,set:v=>{V.h=Math.max(16,Math.round(v))},step:4,dec:0,undo:vNo});
+field($('#vF'),{label:'Qualità Mbit/s',tip:'Bitrate. 8 = web, 16 = buono, 40 = maniacale. Le trasparenze dei tessuti ringraziano i bitrate alti.',get:()=>V.mbps,set:v=>{V.mbps=Math.max(0.5,v)},step:0.1,dec:1,undo:vNo});
+field($('#vF'),{label:'Da s',tip:'Inizio dell’intervallo da renderizzare.',get:()=>V.from,set:v=>{V.from=Math.max(0,v)},step:0.02,undo:vNo});
+field($('#vF'),{label:'A s',tip:'Fine dell’intervallo. 0 = fino alla fine del volo.',get:()=>V.to,set:v=>{V.to=Math.max(0,v)},step:0.02,undo:vNo});
+function vRange(){ const a=clamp(V.from,0,S.duration); let b=V.to>a?Math.min(V.to,S.duration):S.duration; return [a,b]; }
+function vInfo(){ const [a,b]=vRange(); const n=Math.round((b-a)*V.fps); $('#vInfo').textContent=`${V.w&~1} × ${V.h&~1} · ${V.fps} fps · ${(b-a).toFixed(2)} s = ${n} fotogrammi · ~${Math.round(V.mbps*(b-a)/8)} MB`; }
+function openVideo(){ if(!IDX) return; if(!S.keys.length){ toast('Prima serve un volo: qualche chiave o un volo dalla libreria'); return; } vBuild(); showOv('#vidOv',true); }
+$('#bVideo').onclick=openVideo; $('#vStop').onclick=()=>vCancel=true; $('#vidOv').addEventListener('pointermove',()=>{ if(!exporting) vInfo(); });
+async function pickCodec(W,H,fps){
+  if(!window.VideoEncoder) return null;
+  const big=W*H>1920*1088;
+  const C=[{kind:'mp4',codec:big?'avc1.640033':'avc1.640028',mux:'avc'},{kind:'mp4',codec:big?'avc1.4d0033':'avc1.4d0028',mux:'avc'},{kind:'webm',codec:'vp09.00.40.08',mux:'V_VP9'},{kind:'webm',codec:'vp8',mux:'V_VP8'}];
+  for(const c of C){ const cfg={codec:c.codec,width:W,height:H,bitrate:Math.round(V.mbps*1e6),framerate:fps}; if(c.kind==='mp4') cfg.avc={format:'avc'};
+    try{ const s=await VideoEncoder.isConfigSupported(cfg); if(s.supported) return {...c,cfg}; }catch(e){} }
+  return null;
+}
+async function exportVideo(){
+  if(exporting) return; const W=Math.max(16,V.w&~1), H=Math.max(16,V.h&~1), fps=V.fps; const [a,b]=vRange(); const N=Math.max(1,Math.round((b-a)*fps));
+  const C=await pickCodec(W,H,fps); if(!C){ toast('Questo browser non sa codificare video: serve Chrome recente'); return; }
+  let M; try{ M=await import(C.kind==='mp4'?'mp4-muxer':'webm-muxer'); }catch(e){ toast('Non riesco a caricare il muxer (rete?)'); return; }
+  const muxer=C.kind==='mp4'?new M.Muxer({target:new M.ArrayBufferTarget(),video:{codec:'avc',width:W,height:H,frameRate:fps},fastStart:'in-memory'})
+                            :new M.Muxer({target:new M.ArrayBufferTarget(),video:{codec:C.mux,width:W,height:H,frameRate:fps}});
+  let err=null; const enc=new VideoEncoder({output:(ch,meta)=>muxer.addVideoChunk(ch,meta),error:e=>{err=e}}); enc.configure(C.cfg);
+  const was={ph:playhead,pr:renderer.getPixelRatio(),cam:camera.position.clone(),tgt:target.clone(),S:snap()}; playing=false; $('#bPlay').textContent='▶';
+  exporting=true; vCancel=false; selectMeshes([],false); $('#phud').style.display='none'; applyAll();
+  $('#vprog').style.display='block'; $('#vGo').style.display='none'; $('#vStop').style.display=''; const bar=$('#vprog div');
+  renderer.setPixelRatio(1); renderer.setSize(W,H,false); camera.aspect=W/H; camera.updateProjectionMatrix();
+  const t0=performance.now(); let i=0;
+  try{
+    for(;i<N&&!vCancel&&!err;i++){
+      const t=a+i/fps; evaluate(t); camera.aspect=W/H; camera.updateProjectionMatrix(); renderScene();
+      const f=new VideoFrame(renderer.domElement,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)}); enc.encode(f,{keyFrame:i%(fps*2)===0}); f.close();
+      while(enc.encodeQueueSize>3) await new Promise(r=>setTimeout(r,4));
+      if(i%2===0){ const el=(performance.now()-t0)/1000, eta=el/(i+1)*(N-i-1); bar.style.width=((i+1)/N*100)+'%'; $('#vInfo').textContent=`fotogramma ${i+1}/${N} · ${t.toFixed(2)} s · mancano ~${Math.ceil(eta)} s · ${C.kind.toUpperCase()} ${C.codec}`; await new Promise(r=>setTimeout(r,0)); }
+    }
+    await enc.flush(); if(err) throw err;
+    if(i>0){ muxer.finalize(); const buf=muxer.target.buffer;
+      download('anatomia-volo-'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.'+C.kind,new Blob([buf],{type:'video/'+C.kind}));
+      toast((vCancel?'Interrotto: salvati i primi ':'Video pronto: ')+i+' fotogrammi'); }
+  }catch(e){ console.error(e); toast('Errore video: '+(e.message||e)); }
+  finally{ try{enc.close()}catch(e){}
+    exporting=false; renderer.setPixelRatio(was.pr); const r=view.getBoundingClientRect(); renderer.setSize(r.width,r.height,false); camera.aspect=r.width/Math.max(1,r.height);
+    restore(was.S); camera.position.copy(was.cam); target.copy(was.tgt); camera.lookAt(target); camera.updateProjectionMatrix(); setPlayhead(was.ph,false);
+    $('#vprog').style.display='none'; bar.style.width='0'; $('#vGo').style.display=''; $('#vStop').style.display='none'; vInfo(); dirty=true; }
+}
+$('#vGo').onclick=exportVideo;
+
+/* ===================== overlay, tooltip ===================== */
+const showOv=(id,on)=>$(id).classList.toggle('show',on);
+$('#bGuide').onclick=()=>showOv('#guide',true); $('#bKeys').onclick=()=>showOv('#keysOv',true);
+document.querySelectorAll('.ov').forEach(o=>o.addEventListener('click',e=>{ if(e.target===o||e.target.closest('[data-close]')) o.classList.remove('show'); }));
+const tip=$('#tip'); let tipT=0, tipEl=null;
+document.addEventListener('pointerover',e=>{ const el=e.target.closest('[data-tip]'); if(el===tipEl) return; tipEl=el; clearTimeout(tipT); tip.classList.remove('show'); if(!el||ptr||tlDrag) return;
+  tipT=setTimeout(()=>{ if(ptr||tlDrag) return; tip.innerHTML=el.dataset.tip+(el.dataset.k?`<span class="tk">tasto: ${el.dataset.k}</span>`:''); const r=el.getBoundingClientRect(); tip.style.left='0px'; tip.style.top='0px'; tip.classList.add('show');
+    const tw=tip.offsetWidth, th=tip.offsetHeight; let x=r.left+r.width/2-tw/2, y=r.bottom+8; if(el===tl){ y=r.top-th-8; x=Math.min(innerWidth-tw-8,Math.max(8,e.clientX-tw/2)); } if(y+th>innerHeight-6) y=r.top-th-8;
+    tip.style.left=clamp(x,8,innerWidth-tw-8)+'px'; tip.style.top=Math.max(6,y)+'px'; },380); });
+document.addEventListener('pointerdown',()=>{clearTimeout(tipT); tip.classList.remove('show')});
+
+/* ===================== tastiera ===================== */
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT') return;
+  if(exporting&&e.key!=='Escape') return;
+  const k=e.key, meta=e.metaKey||e.ctrlKey; window.__shift=e.shiftKey;
+  if(k===' '){ e.preventDefault(); spaceDown=true; if(!meta&&!e.repeat) togglePlay(); return; }
+  if(meta){ const kk=k.toLowerCase(); if(kk==='z'){e.preventDefault(); e.shiftKey?redo():undo();} else if(kk==='s'){e.preventDefault();saveFlight()} else if(kk==='o'){e.preventDefault();$('#fFlight').click()} else if(kk==='e'){e.preventDefault();openVideo()} return; }
+
+  if(k==='Escape'&&exporting){ vCancel=true; return; }
+  if(k==='Escape'&&(boxMode||pickCenter)){ setBox(false); setPickC(false); return; }
+  if(k==='Escape'){ if(document.querySelector('.ov.show')){document.querySelectorAll('.ov').forEach(o=>o.classList.remove('show'));return} selectMeshes([],false); selKey=-1; refreshKeyPanel(); drawTL(); return; }
+  if(k==='F1'){ e.preventDefault(); showOv('#guide',true); return; }
+  if(k==='?'){ showOv('#keysOv',true); return; }
+  if(!IDX) return;
+  if(e.code==='KeyH'&&e.altKey){ e.preventDefault(); $('#bReveal').click(); return; }
+  if(flyMode&&'wasdqeWASDQE'.includes(k)&&k.length===1){ held.add(k.toLowerCase()); return; }
+  switch(k){
+    case 'k': case 'K': keyNow(); break;
+    case 'u': case 'U': updateKey(); break;
+    case 'Backspace': case 'Delete': delKey(); break;
+    case '[': jumpKey(-1); break; case ']': jumpKey(1); break;
+    case 'ArrowLeft': setPlayhead(playhead-(e.shiftKey?1:1/25)); break;
+    case 'ArrowRight': setPlayhead(playhead+(e.shiftKey?1:1/25)); break;
+    case 'Enter': if(selKey>=0) setPlayhead(S.keys[selKey].t); break;
+    case 'f': case 'F': setFly(!flyMode); break;
+    case 'e': case 'E': enterSel(); break;
+    case 'j': case 'J': pilot(); break;
+    case 't': case 'T': toTable(1); break;
+    case 'r': case 'R': toTable(0); break;
+    case 'l': case 'L': $('#lib').scrollIntoView({behavior:'smooth'}); $('#lib').parentElement.animate([{background:'#ff6a3d33'},{background:'transparent'}],{duration:900}); break;
+    case 'V': if(e.shiftKey) loadFlight(PRESETS[0][0],PRESETS[0][2]); break;
+    case 'b': case 'B': setBox(!boxMode); break;
+    case 'm': { const i=MODES.findIndex(x=>x[0]===S.look.mode); setAllMode(MODES[(i+1)%MODES.length][0]); break; }
+    case 'M': { if(!selected.size){ toast('Shift+M cambia la resa della selezione: prima seleziona'); break; } const cur=selModeOf(); const i=MODES.findIndex(x=>x[0]===cur); setSelMode(MODES[(i+1)%MODES.length][0]); break; }
+    case 'c': case 'C': setPickC(!pickCenter); break;
+    case 'g': case 'G': $('#bRx').click(); break;
+    case 'x': pushUndo(); S.clip.on=!S.clip.on; applyAll(); refreshUI(); break;
+    case 'X': pushUndo(); S.clip.flip=!S.clip.flip; applyAll(); refreshUI(); break;
+    case 'h': case 'H': hideSel(); break;
+    case 'i': case 'I': isoSel(); break;
+    case '.': frameSel(); break;
+    case 'Home': homeView(); break;
+    case '/': e.preventDefault(); $('#q').focus(); $('#q').select(); break;
+    case 'p': case 'P': shot(); break;
+    default: { const n=parseInt(k); if(n>=1&&n<=7) setView(VIEWS[n-1][1]); }
+  }
+});
+addEventListener('keyup',e=>{ window.__shift=e.shiftKey; if(e.key===' ') spaceDown=false; held.delete(e.key.toLowerCase()); });
+addEventListener('blur',()=>{held.clear(); spaceDown=false;});
+
+/* ===================== ciclo ===================== */
+let last=performance.now(), uiT=0, hudLast=0, hudDirty=false;
+function loop(now){
+  const dt=Math.min(0.1,(now-last)/1000); last=now;
+  if(exporting){ requestAnimationFrame(loop); return; }
+  if(playing){ playhead+=dt; if(playhead>S.duration) playhead=0; evaluate(playhead); refreshTime(); drawTL(); if((uiT+=dt)>0.15){ uiT=0; refreshFieldsLite(); refreshLayers(); } }
+  if(tweens.size){ for(const [id,tw] of tweens){ const u=clamp((now-tw.t0)/tw.dur,0,1); const e=u*u*(3-2*u); const ov=S.parts[id]||(S.parts[id]={}); ov.x=lerp(tw.from,tw.to,e); if(u>=1){ tweens.delete(id); if(tw.to===0){ delete ov.x; if(ov.o==null) delete S.parts[id]; } } }
+    applyAll(); refreshFieldsLite(); if(!tweens.size){ saveLocal(); } }
+  if(flyMode&&held.size){ const f=target.clone().sub(camera.position).normalize(); const r=f.clone().cross(camera.up).normalize(); const sp=S.flySpeed*dt*(window.__shift?4:1);
+    const mv=new THREE.Vector3(); if(held.has('w'))mv.add(f); if(held.has('s'))mv.sub(f); if(held.has('d'))mv.add(r); if(held.has('a'))mv.sub(r); if(held.has('e'))mv.y+=1; if(held.has('q'))mv.y-=1;
+    mv.multiplyScalar(sp); camera.position.add(mv); target.add(mv); dirty=true; }
+  if(dirty&&!exporting){ renderScene(); dirty=false; hudDirty=true; placePhud(); }
+  if(hudDirty&&(now-hudLast)>120){ $('#hud').innerHTML=IDX?hudText():''; hudLast=now; hudDirty=false; }
+  requestAnimationFrame(loop);
+}
+buildLayers(); refreshUI(); requestAnimationFrame(loop);
+showOv('#guide',true);
+window.__AV={boxSelect,exportVideo,V,setBox,get selected(){return selected},S,meshes,camera,target,evaluate,PRESETS,loadFlight,selectMeshes,toTable,applyAll,seek:t=>{playing=false;$('#bPlay').textContent='▶';setPlayhead(t)},get IDX(){return IDX}};
+</script>
+</body>
+</html>
