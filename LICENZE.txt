@@ -1,0 +1,4 @@
+Colpo include meSpeak (basato su eSpeak) per la voce da testo, distribuito con licenza GNU GPL v3.
+Sorgenti di meSpeak: https://www.masswerk.at/mespeak/
+Testo della licenza: https://www.gnu.org/licenses/gpl-3.0.txt
+Il codice di Colpo è leggibile direttamente dentro il file HTML.
